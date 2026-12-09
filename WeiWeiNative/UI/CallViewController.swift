@@ -425,10 +425,10 @@ final class CallViewController: UIViewController {
     private func addIceCandidate(_ dict: [String: Any]) {
         let candidate = RTCIceCandidate(
             sdp: dict["candidate"] as? String ?? "",
-            sdpMid: dict["sdpMid"] as? String,
-            sdpMLineIndex: (dict["sdpMLineIndex"] as? NSNumber)?.int32Value ?? 0)
+            sdpMLineIndex: (dict["sdpMLineIndex"] as? NSNumber)?.int32Value ?? 0,
+            sdpMid: dict["sdpMid"] as? String)
         if let pc = peerConnection {
-            pc.add(candidate, completionHandler: nil)
+            pc.add(candidate, completionHandler: { _ in })
         } else {
             pendingCandidates.append(candidate)
         }
@@ -437,7 +437,7 @@ final class CallViewController: UIViewController {
     private func flushPendingCandidates() {
         guard let pc = peerConnection else { return }
         for candidate in pendingCandidates {
-            pc.add(candidate, completionHandler: nil)
+            pc.add(candidate, completionHandler: { _ in })
         }
         pendingCandidates.removeAll()
     }
@@ -503,7 +503,7 @@ final class CallViewController: UIViewController {
         timer?.invalidate()
         if notifyPeer { sendSignal("call:hangup", extra: nil) }
         if callId > 0 {
-            let duration = startedAt > 0 ? Int(Date().timeIntervalSince(startedAt)) : 0
+            let duration = startedAt > 0 ? Int(Date().timeIntervalSince1970 - startedAt) : 0
             AppState.shared.api.endCall(callId: callId, status: startedAt > 0 ? "answered" : "canceled", durationSec: duration)
         }
         peerConnection?.close()
