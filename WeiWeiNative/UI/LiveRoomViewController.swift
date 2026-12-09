@@ -24,6 +24,8 @@ final class LiveRoomViewController: UIViewController {
     private let danmakuView = UITextView()
     private let input = UITextField()
     private let likeButton = UIButton(type: .system)
+    private let beautyBtn = UIButton(type: .system)
+    private let denoiseBtn = UIButton(type: .system)
     private var danmakuTimer: Timer?
     private var liveMicTimer: Timer?
     private var micApproved = false
@@ -123,6 +125,20 @@ final class LiveRoomViewController: UIViewController {
         likeButton.setImage(UIImage(systemName: "heart.fill"), for: .normal)
         likeButton.tintColor = Theme.badge
         likeButton.addTarget(self, action: #selector(likeTapped), for: .touchUpInside)
+
+        for (btn, title, action) in [
+            (beautyBtn, "美颜", #selector(beautyTapped(_:))),
+            (denoiseBtn, denoise ? "降噪开" : "降噪关", #selector(denoiseTapped(_:)))
+        ] {
+            btn.setTitle(title, for: .normal)
+            btn.setTitleColor(.white, for: .normal)
+            btn.titleLabel?.font = UIFont.systemFont(ofSize: 12, weight: .medium)
+            btn.backgroundColor = UIColor(white: 0, alpha: 0.35)
+            btn.layer.cornerRadius = 14
+            btn.translatesAutoresizingMaskIntoConstraints = false
+            btn.addTarget(self, action: action, for: .touchUpInside)
+            view.addSubview(btn)
+        }
         likeButton.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(likeButton)
 
@@ -217,8 +233,8 @@ final class LiveRoomViewController: UIViewController {
             capturer = RTCCameraVideoCapturer(delegate: beauty ?? videoSource)
             startCapture()
         } else {
-            pc?.addTransceiver(of: .video, init: RTCRtpTransceiverInit(streamIds: ["remote"]))
-            pc?.addTransceiver(of: .audio, init: RTCRtpTransceiverInit(streamIds: ["remote"]))
+            pc?.addTransceiver(of: .video)
+            pc?.addTransceiver(of: .audio)
         }
     }
 
@@ -426,9 +442,9 @@ final class LiveRoomViewController: UIViewController {
             statusLabel.text = "已上麦"
         } else {
             micApproved = false
-            try? pc.getSenders().forEach { sender in
+            for sender in pc.senders {
                 if let track = sender.track, track.kind == "audio" || track.kind == "video" {
-                    pc.remove(sender)
+                    pc.removeTrack(sender)
                 }
             }
             capturer?.stopCapture()

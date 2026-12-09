@@ -62,49 +62,6 @@ final class ConvCell: UITableViewCell {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    func startVoiceWave(duration: Int) {
-        stopVoiceWave()
-        let seconds = max(1, duration)
-        waveFrames = ["🔊 ▁▃▅", "🔊 ▃▅▃", "🔊 ▅▃▁"]
-        waveIndex = 0
-        waveTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
-            guard let self = self else { return }
-            self.waveIndex = (self.waveIndex + 1) % self.waveFrames.count
-            self.bubble.text = "\(self.waveFrames[self.waveIndex]) \(seconds)″"
-        }
-        bubble.text = "🔊 ▁▃▅ \(seconds)″"
-    }
-
-    func stopVoiceWave() {
-        waveTimer?.invalidate()
-        waveTimer = nil
-        if let message = currentMessage, message.type == "voice" {
-            let seconds = message.duration > 0 ? message.duration : 1
-            bubble.text = "🔊 \(seconds)″"
-        }
-    }
-
-    override func prepareForReuse() {
-        super.prepareForReuse()
-        stopVoiceWave()
-        mediaView.image = nil
-    }
-
-    @objc private func mediaTapped() {
-        guard let message = currentMessage else { return }
-        onMediaTap?(message)
-    }
-
-    @objc private func bubbleTapped() {
-        guard let message = currentMessage else { return }
-        if message.type == "voice" { onVoiceTap?(message) }
-    }
-
-    @objc private func bubbleLongPressed(_ gesture: UILongPressGestureRecognizer) {
-        guard gesture.state == .began, let message = currentMessage else { return }
-        if message.type == "voice" { onVoiceLongPress?(message) }
-    }
-
     func bind(_ conv: Conv) {
         avatar.text = UIUtil.initial(conv.name)
         avatar.backgroundColor = UIUtil.avatarColor(conv.id)
@@ -155,49 +112,6 @@ final class ContactCell: UITableViewCell {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-
-    func startVoiceWave(duration: Int) {
-        stopVoiceWave()
-        let seconds = max(1, duration)
-        waveFrames = ["🔊 ▁▃▅", "🔊 ▃▅▃", "🔊 ▅▃▁"]
-        waveIndex = 0
-        waveTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
-            guard let self = self else { return }
-            self.waveIndex = (self.waveIndex + 1) % self.waveFrames.count
-            self.bubble.text = "\(self.waveFrames[self.waveIndex]) \(seconds)″"
-        }
-        bubble.text = "🔊 ▁▃▅ \(seconds)″"
-    }
-
-    func stopVoiceWave() {
-        waveTimer?.invalidate()
-        waveTimer = nil
-        if let message = currentMessage, message.type == "voice" {
-            let seconds = message.duration > 0 ? message.duration : 1
-            bubble.text = "🔊 \(seconds)″"
-        }
-    }
-
-    override func prepareForReuse() {
-        super.prepareForReuse()
-        stopVoiceWave()
-        mediaView.image = nil
-    }
-
-    @objc private func mediaTapped() {
-        guard let message = currentMessage else { return }
-        onMediaTap?(message)
-    }
-
-    @objc private func bubbleTapped() {
-        guard let message = currentMessage else { return }
-        if message.type == "voice" { onVoiceTap?(message) }
-    }
-
-    @objc private func bubbleLongPressed(_ gesture: UILongPressGestureRecognizer) {
-        guard gesture.state == .began, let message = currentMessage else { return }
-        if message.type == "voice" { onVoiceLongPress?(message) }
-    }
 
     func bind(_ contact: Contact) {
         avatar.text = UIUtil.initial(contact.name)
