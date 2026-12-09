@@ -8,7 +8,7 @@ on:
 
 jobs:
   unit-tests:
-    runs-on: macos-14
+    runs-on: macos-13
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -30,7 +30,7 @@ jobs:
           xcodebuild test \
             -project WeiWeiNative.xcodeproj \
             -scheme WeiWeiNative \
-            -destination 'platform=iOS Simulator,name=iPhone 15' \
+            -destination 'platform=iOS Simulator,name=iPhone 14' \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY=""
@@ -45,7 +45,7 @@ jobs:
 
   build-ipa:
     needs: unit-tests
-    runs-on: macos-14
+    runs-on: macos-13
     steps:
       - name: Checkout
         uses: actions/checkout@v4
