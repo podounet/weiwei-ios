@@ -310,7 +310,7 @@ final class MomentCell: UITableViewCell {
     private var comments: [[String: Any]] = []
     private let avatar = UILabel()
     private let nameLabel = makeLabel("", size: 15, color: Theme.text, weight: .semibold)
-    private let textLabel = makeLabel("", size: 15, color: Theme.text)
+    private let bodyLabel = makeLabel("", size: 15, color: Theme.text)
     private let imageStack = UIStackView()
     private var imageHeight: NSLayoutConstraint!
     private let videoView = UIView()
@@ -341,9 +341,9 @@ final class MomentCell: UITableViewCell {
         card.addSubview(avatar)
         nameLabel.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(nameLabel)
-        textLabel.numberOfLines = 0
-        textLabel.translatesAutoresizingMaskIntoConstraints = false
-        card.addSubview(textLabel)
+        bodyLabel.numberOfLines = 0
+        bodyLabel.translatesAutoresizingMaskIntoConstraints = false
+        card.addSubview(bodyLabel)
 
         imageStack.axis = .horizontal
         imageStack.spacing = 6
@@ -392,22 +392,22 @@ final class MomentCell: UITableViewCell {
             nameLabel.leadingAnchor.constraint(equalTo: avatar.trailingAnchor, constant: 10),
             nameLabel.topAnchor.constraint(equalTo: card.topAnchor, constant: 14),
             nameLabel.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -12),
-            textLabel.leadingAnchor.constraint(equalTo: nameLabel.leadingAnchor),
-            textLabel.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -12),
-            textLabel.topAnchor.constraint(equalTo: nameLabel.bottomAnchor, constant: 6),
-            imageStack.leadingAnchor.constraint(equalTo: textLabel.leadingAnchor),
-            imageStack.topAnchor.constraint(equalTo: textLabel.bottomAnchor, constant: 6),
-            videoView.leadingAnchor.constraint(equalTo: textLabel.leadingAnchor),
+            bodyLabel.leadingAnchor.constraint(equalTo: nameLabel.leadingAnchor),
+            bodyLabel.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -12),
+            bodyLabel.topAnchor.constraint(equalTo: nameLabel.bottomAnchor, constant: 6),
+            imageStack.leadingAnchor.constraint(equalTo: bodyLabel.leadingAnchor),
+            imageStack.topAnchor.constraint(equalTo: bodyLabel.bottomAnchor, constant: 6),
+            videoView.leadingAnchor.constraint(equalTo: bodyLabel.leadingAnchor),
             videoView.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -12),
             videoView.topAnchor.constraint(equalTo: imageStack.bottomAnchor, constant: 6),
-            locationLabel.leadingAnchor.constraint(equalTo: textLabel.leadingAnchor),
+            locationLabel.leadingAnchor.constraint(equalTo: bodyLabel.leadingAnchor),
             locationLabel.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -12),
             locationLabel.topAnchor.constraint(equalTo: videoView.bottomAnchor, constant: 2),
-            likeButton.leadingAnchor.constraint(equalTo: textLabel.leadingAnchor),
+            likeButton.leadingAnchor.constraint(equalTo: bodyLabel.leadingAnchor),
             likeButton.topAnchor.constraint(equalTo: locationLabel.bottomAnchor, constant: 4),
             timeLabel.centerYAnchor.constraint(equalTo: likeButton.centerYAnchor),
             timeLabel.leadingAnchor.constraint(equalTo: likeButton.trailingAnchor, constant: 10),
-            commentLabel.leadingAnchor.constraint(equalTo: textLabel.leadingAnchor),
+            commentLabel.leadingAnchor.constraint(equalTo: bodyLabel.leadingAnchor),
             commentLabel.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -12),
             commentLabel.topAnchor.constraint(equalTo: likeButton.bottomAnchor, constant: 4),
             commentLabel.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -10)
@@ -431,7 +431,7 @@ final class MomentCell: UITableViewCell {
         avatar.text = UIUtil.initial(name)
         avatar.backgroundColor = UIUtil.avatarColor(ownerId)
         nameLabel.text = name
-        textLabel.text = m["text"] as? String ?? ""
+        bodyLabel.text = m["text"] as? String ?? ""
         timeLabel.text = UIUtil.timeText((m["createdAt"] as? NSNumber)?.int64Value ?? 0)
 
         imageStack.arrangedSubviews.forEach { $0.removeFromSuperview() }

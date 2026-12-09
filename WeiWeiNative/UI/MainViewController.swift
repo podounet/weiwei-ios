@@ -15,7 +15,7 @@ final class MainViewController: UIViewController, WsListener {
 
     private var convs: [Conv] = []
     private var contacts: [Contact] = []
-    private var tab = 0
+    private var currentTab = 0
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -161,7 +161,7 @@ final class MainViewController: UIViewController, WsListener {
     }
 
     private func selectTab(_ index: Int) {
-        tab = index
+        currentTab = index
         convTable.isHidden = index != 0
         contactTable.isHidden = index != 1
         discoverView.isHidden = index != 2
@@ -268,7 +268,7 @@ final class MainViewController: UIViewController, WsListener {
     }
 
     func onWsEvent(_ event: [String: Any]) {
-        guard tab == 0 else { return }
+        guard currentTab == 0 else { return }
         if (event["op"] as? String) == "msg" {
             loadConvs()
         }
