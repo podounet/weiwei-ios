@@ -71,11 +71,14 @@ final class MigrationCryptoTests: XCTestCase {
     func testTamperedCiphertextFails() {
         guard let data = fixture.data(using: .utf8),
               var obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              var ct = obj["ct"] as? String else {
+              let ctText = obj["ct"] as? String,
+              var ctData = Data(base64Encoded: ctText),
+              !ctData.isEmpty else {
             XCTFail("fixture 解析失败"); return
         }
-        ct = "A" + ct.dropFirst()
-        obj["ct"] = ct
+        // 翻转密文第一个字节，确保内容确实改变（避免 base64 首字符相同导致未篡改）
+        ctData[0] = ctData[0] ^ 0xFF
+        obj["ct"] = ctData.base64EncodedString()
         guard let tamperedData = try? JSONSerialization.data(withJSONObject: obj),
               let tampered = String(data: tamperedData, encoding: .utf8) else {
             XCTFail("构造篡改包失败"); return
