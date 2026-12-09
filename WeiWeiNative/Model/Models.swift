@@ -59,6 +59,10 @@ struct Message {
     var fileUrl: String = ""
     var mime: String = ""
     var duration: Int = 0
+    var seq: Int64 = 0
+    var extraName: String = ""
+    var extraSize: Int64 = 0
+    var packetId: Int64 = 0
 
     static func make(_ json: [String: Any]) -> Message {
         var m = Message()
@@ -68,6 +72,7 @@ struct Message {
         m.type = json["type"] as? String ?? "text"
         m.body = json["body"] as? String ?? ""
         m.createdAt = (json["createdAt"] as? NSNumber)?.int64Value ?? 0
+        m.seq = (json["seq"] as? NSNumber)?.int64Value ?? 0
         m.fileUrl = json["fileUrl"] as? String ?? ""
         var extraObj: [String: Any] = [:]
         if let extraStr = json["extra"] as? String, let data = extraStr.data(using: .utf8),
@@ -79,6 +84,9 @@ struct Message {
         m.fileId = extraObj["fileId"] as? String ?? ""
         m.mime = extraObj["mime"] as? String ?? ""
         m.duration = (extraObj["duration"] as? NSNumber)?.intValue ?? 0
+        m.extraName = extraObj["name"] as? String ?? ""
+        m.extraSize = (extraObj["size"] as? NSNumber)?.int64Value ?? 0
+        m.packetId = (extraObj["packetId"] as? NSNumber)?.int64Value ?? 0
         if let from = json["from"] as? [String: Any] {
             m.fromName = from["nickname"] as? String ?? ""
         }

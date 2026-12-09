@@ -128,6 +128,8 @@ final class MessageCell: UITableViewCell {
     var onMediaTap: ((Message) -> Void)?
     var onVoiceTap: ((Message) -> Void)?
     var onVoiceLongPress: ((Message) -> Void)?
+    var onPacketTap: ((Message) -> Void)?
+    var readText: String = ""
     private var currentMessage: Message?
     private var waveTimer: Timer?
     private var waveFrames: [String] = []
@@ -136,6 +138,7 @@ final class MessageCell: UITableViewCell {
     private let bubble = UITextView()
     private let mediaView = UIImageView()
     private let playBadge = UIImageView()
+    private let readStatus = makeLabel("", size: 10, color: Theme.sub)
 
     private var selfTrailing: NSLayoutConstraint!
     private var selfLeadingMin: NSLayoutConstraint!
@@ -206,8 +209,13 @@ final class MessageCell: UITableViewCell {
             avatar.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 12),
             avatar.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 6),
             bubble.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 4),
-            bubble.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -4)
+            readStatus.topAnchor.constraint(equalTo: bubble.bottomAnchor, constant: 1),
+            readStatus.leadingAnchor.constraint(equalTo: bubble.leadingAnchor, constant: 2),
+            readStatus.heightAnchor.constraint(equalToConstant: 12),
+            readStatus.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -2)
         ])
+        readStatus.isHidden = true
+        contentView.addSubview(readStatus)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -247,7 +255,11 @@ final class MessageCell: UITableViewCell {
 
     @objc private func bubbleTapped() {
         guard let message = currentMessage else { return }
-        if message.type == "voice" { onVoiceTap?(message) }
+        if message.type == "voice" {
+            onVoiceTap?(message)
+        } else if message.type == "redpacket" || message.type == "transfer" {
+            onPacketTap?(message)
+        }
     }
 
     @objc private func bubbleLongPressed(_ gesture: UILongPressGestureRecognizer) {
@@ -273,17 +285,47 @@ final class MessageCell: UITableViewCell {
             }
             return
         }
+        bubble.textColor = Theme.text
         if message.type == "voice" {
             let seconds = message.duration > 0 ? message.duration : 1
             bubble.text = "🔊 \(seconds)″"
+            bubble.backgroundColor = message.mine ? Theme.bubbleSelf : Theme.bubbleOther
+        } else if message.type == "file" {
+            let name = message.extraName.isEmpty ? (message.body.isEmpty ? "文件" : message.body) : message.extraName
+            let sizeText: String
+            if message.extraSize > 0 {
+                sizeText = ByteCountFormatter.string(fromByteCount: message.extraSize, countStyle: .file)
+            } else {
+                sizeText = ""
+            }
+            bubble.text = "📄 \(name)" + (sizeText.isEmpty ? "" : "\n\(sizeText)")
+            bubble.backgroundColor = message.mine ? Theme.bubbleSelf : Theme.bubbleOther
+        } else if message.type == "redpacket" {
+            bubble.text = "🧧 " + (message.body.isEmpty ? "恭喜发财，大吉大利" : message.body)
+            bubble.backgroundColor = UIColor(red: 0.86, green: 0.24, blue: 0.20, alpha: 1)
+            bubble.textColor = .white
+        } else if message.type == "transfer" {
+            bubble.text = "💸 " + (message.body.isEmpty ? "转账" : message.body)
+            bubble.backgroundColor = UIColor(red: 0.98, green: 0.62, blue: 0.10, alpha: 1)
+            bubble.textColor = .white
         } else if message.type == "image" {
             bubble.text = "[图片]"
+            bubble.backgroundColor = message.mine ? Theme.bubbleSelf : Theme.bubbleOther
         } else if message.type == "video" {
             bubble.text = "[视频]"
+            bubble.backgroundColor = message.mine ? Theme.bubbleSelf : Theme.bubbleOther
         } else {
             bubble.text = message.display
+            bubble.backgroundColor = message.mine ? Theme.bubbleSelf : Theme.bubbleOther
         }
-        bubble.backgroundColor = message.mine ? Theme.bubbleSelf : Theme.bubbleOther
+        // 已读回执（仅自己消息）
+        if message.mine, !readText.isEmpty {
+            readStatus.text = readText
+            readStatus.isHidden = false
+            readStatus.textAlignment = .right
+        } else {
+            readStatus.isHidden = true
+        }
         NSLayoutConstraint.deactivate([selfTrailing, selfLeadingMin, otherLeading, otherTrailingMax])
         if message.mine {
             avatar.isHidden = true

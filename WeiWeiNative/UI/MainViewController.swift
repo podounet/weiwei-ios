@@ -449,9 +449,9 @@ final class MainViewController: UIViewController, WsListener {
 
     @objc private func addTapped() {
         let sheet = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
-        sheet.addAction(UIAlertAction(title: "发起群聊", style: .default) { _ in self.toast("iOS 群聊创建入口开发中") })
-        sheet.addAction(UIAlertAction(title: "添加朋友", style: .default) { _ in self.toast("iOS 加好友入口开发中") })
-        sheet.addAction(UIAlertAction(title: "扫一扫", style: .default) { _ in self.toast("iOS 扫码入口开发中") })
+        sheet.addAction(UIAlertAction(title: "发起群聊", style: .default) { _ in self.navigationController?.pushViewController(CreateGroupViewController(), animated: true) })
+        sheet.addAction(UIAlertAction(title: "添加朋友", style: .default) { _ in self.navigationController?.pushViewController(AddFriendViewController(), animated: true) })
+        sheet.addAction(UIAlertAction(title: "扫一扫", style: .default) { _ in self.openScanner() })
         sheet.addAction(UIAlertAction(title: "消息中心", style: .default) { _ in self.openNotifications() })
         sheet.addAction(UIAlertAction(title: "取消", style: .cancel))
         if let pop = sheet.popoverPresentationController {
@@ -467,11 +467,28 @@ final class MainViewController: UIViewController, WsListener {
     @objc private func openLive() { navigationController?.pushViewController(LiveListViewController(), animated: true) }
     @objc private func openGame() { toast("游戏入口接入中") }
     @objc private func openVideoPortal() { toast("在线视频入口接入中") }
-    @objc private func openFavorites() { toast("收藏功能接入中") }
-    @objc private func openCallRecords() { toast("通话记录接入中") }
-    @objc private func openNotifications() { toast("消息中心接入中") }
-    @objc private func openMentions() { toast("@我的 接入中") }
-    @objc private func openAnnouncements() { toast("公告接入中") }
+    @objc private func openFavorites() { navigationController?.pushViewController(FavoritesViewController(), animated: true) }
+    @objc private func openCallRecords() { navigationController?.pushViewController(CallRecordsViewController(), animated: true) }
+    @objc private func openNotifications() { navigationController?.pushViewController(NotificationsViewController(), animated: true) }
+    @objc private func openMentions() { navigationController?.pushViewController(MentionsViewController(), animated: true) }
+    @objc private func openAnnouncements() { navigationController?.pushViewController(AnnouncementsViewController(), animated: true) }
+
+    private func openScanner() {
+        let vc = QRScannerViewController()
+        vc.onResult = { [weak self] text in
+            guard let self = self else { return }
+            if let uid = Int64(text.trimmingCharacters(in: .whitespacesAndNewlines)), uid > 0 {
+                let add = AddFriendViewController()
+                add.prefillUserId = uid
+                self.navigationController?.pushViewController(add, animated: true)
+            } else {
+                self.toast("已读取二维码：\(text)")
+            }
+        }
+        let nav = UINavigationController(rootViewController: vc)
+        nav.modalPresentationStyle = .fullScreen
+        present(nav, animated: true)
+    }
 
     private func toast(_ text: String) {
         let alert = UIAlertController(title: nil, message: text, preferredStyle: .alert)

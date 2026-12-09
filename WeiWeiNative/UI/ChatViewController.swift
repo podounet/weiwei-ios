@@ -13,6 +13,7 @@ final class ChatViewController: UIViewController, WsListener {
     private let sendButton = UIButton(type: .system)
 
     private var messages: [Message] = []
+    private var convReads: [[String: Any]] = []
     private var voicePlayer: AVAudioPlayer?
     private weak var waveCell: MessageCell?
     private let voice = VoiceRecorder()
@@ -280,6 +281,8 @@ final class ChatViewController: UIViewController, WsListener {
                     self.messages = list
                     self.table.reloadData()
                     self.scrollToBottom()
+                    self.loadReads()
+                    Task { try? await AppState.shared.api.markRead(convId: self.convId) }
                 }
             } catch {
                 await MainActor.run { self.showError(error.localizedDescription) }
@@ -387,6 +390,70 @@ final class ChatViewController: UIViewController, WsListener {
         messages.append(message)
         table.reloadData()
         scrollToBottom()
+        loadReads()
+    }
+
+    private func loadReads() {
+        Task {
+            do {
+                let reads = try await AppState.shared.api.convReads(convId: convId)
+                await MainActor.run {
+                    self.convReads = reads
+                    self.table.reloadData()
+                }
+            } catch { }
+        }
+    }
+
+    private func readText(for message: Message) -> String {
+        guard message.mine else { return "" }
+        let count = convReads.filter { item in
+            ((item["lastReadSeq"] as? NSNumber)?.int64Value ?? -1) >= message.seq
+        }.count
+        let total = convReads.count
+        if total > 1 {
+            return count > 0 ? "已读 \(count)/\(total)" : "未读"
+        }
+        return count > 0 ? "已读" : "未读"
+    }
+
+    private func openPacket(_ message: Message) {
+        guard message.packetId > 0 else {
+            showError("红包信息缺失")
+            return
+        }
+        let pid = message.packetId
+        Task {
+            do {
+                let r = try await AppState.shared.api.redPacket(id: pid)
+                let info = (r["packet"] as? [String: Any]) ?? r
+                await MainActor.run {
+                    let greeting = info["greeting"] as? String ?? "恭喜发财"
+                    let grabbed = (info["grabbed"] as? Bool) ?? false
+                    let amount = (info["amountFen"] as? NSNumber)?.int64Value ?? 0
+                    let title = grabbed ? String(format: "已领取 %.2f USDT", Double(amount) / 100.0) : greeting
+                    let alert = UIAlertController(title: "🧧 红包", message: title, preferredStyle: .alert)
+                    if !grabbed {
+                        alert.addAction(UIAlertAction(title: "开红包", style: .default) { _ in
+                            Task {
+                                do {
+                                    let g = try await AppState.shared.api.grabRedPacket(id: pid)
+                                    let fen = (g["amountFen"] as? NSNumber)?.int64Value ?? 0
+                                    await MainActor.run {
+                                        self.showError(String(format: "领取成功：%.2f USDT", Double(fen) / 100.0))
+                                        self.loadMessages()
+                                    }
+                                } catch { await MainActor.run { self.showError("领取失败") } }
+                            }
+                        })
+                    }
+                    alert.addAction(UIAlertAction(title: "关闭", style: .cancel))
+                    self.present(alert, animated: true)
+                }
+            } catch {
+                await MainActor.run { self.showError("红包已过期或不存在") }
+            }
+        }
     }
 
     private func playVoice(_ message: Message) {
@@ -599,6 +666,8 @@ extension ChatViewController: UITableViewDataSource {
         cell.onMediaTap = { [weak self] msg in self?.openMedia(msg) }
         cell.onVoiceTap = { [weak self] msg in self?.playVoice(msg) }
         cell.onVoiceLongPress = { [weak self] msg in self?.showVoiceMenu(msg) }
+        cell.onPacketTap = { [weak self] msg in self?.openPacket(msg) }
+        cell.readText = readText(for: message)
         let showsAvatar = indexPath.row == 0 || messages[indexPath.row - 1].fromId != message.fromId
         cell.bind(message, showsAvatar: showsAvatar)
         return cell
