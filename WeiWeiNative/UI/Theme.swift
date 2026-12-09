@@ -1,16 +1,21 @@
 import UIKit
 
 enum Theme {
-    static let brand = UIColor(red: 1.0, green: 0.416, blue: 0.271, alpha: 1)
-    static let green = UIColor(red: 0.027, green: 0.757, blue: 0.376, alpha: 1)
-    static let bg = UIColor(red: 0.929, green: 0.929, blue: 0.929, alpha: 1)
+    // 与 Android colors.xml 对齐
+    static let brand = UIColor(red: 0.027, green: 0.757, blue: 0.376, alpha: 1)      // #07C160
+    static let brandDark = UIColor(red: 0.024, green: 0.678, blue: 0.337, alpha: 1)  // #06AD56
+    static let green = brand
+    static let pageBg = UIColor(red: 0.949, green: 0.953, blue: 0.961, alpha: 1)     // #F2F3F5
+    static let bg = pageBg
     static let card = UIColor.white
-    static let text = UIColor(red: 0.067, green: 0.067, blue: 0.067, alpha: 1)
-    static let sub = UIColor(red: 0.541, green: 0.541, blue: 0.541, alpha: 1)
-    static let line = UIColor(red: 0.898, green: 0.898, blue: 0.898, alpha: 1)
-    static let bubbleSelf = UIColor(red: 0.584, green: 0.925, blue: 0.412, alpha: 1)
+    static let header = UIColor.white
+    static let chatBg = UIColor(red: 0.929, green: 0.929, blue: 0.929, alpha: 1)     // #EDEDED
+    static let text = UIColor(red: 0.098, green: 0.098, blue: 0.098, alpha: 1)       // #191919
+    static let sub = UIColor(red: 0.533, green: 0.533, blue: 0.533, alpha: 1)        // #888888
+    static let line = UIColor(red: 0.914, green: 0.914, blue: 0.914, alpha: 1)       // #E9E9E9
+    static let bubbleSelf = UIColor(red: 0.584, green: 0.925, blue: 0.412, alpha: 1) // #95EC69
     static let bubbleOther = UIColor.white
-    static let badge = UIColor(red: 0.98, green: 0.318, blue: 0.318, alpha: 1)
+    static let badge = UIColor(red: 0.980, green: 0.318, blue: 0.318, alpha: 1)      // #FA5151
 }
 
 enum UIUtil {
@@ -42,6 +47,13 @@ enum UIUtil {
     static func clock(_ seconds: Int) -> String {
         String(format: "%02d:%02d", seconds / 60, seconds % 60)
     }
+
+    /// 仿 Android dp：按 375 宽度基准做等比缩放
+    static func dp(_ value: CGFloat) -> CGFloat {
+        let width = UIScreen.main.bounds.width
+        let scale = min(max(width / 375.0, 0.85), 1.4)
+        return (value * scale).rounded()
+    }
 }
 
 extension UIView {
@@ -68,7 +80,7 @@ func makeAvatar(_ name: String, id: Int64, size: CGFloat = 46) -> UILabel {
     let label = makeLabel(UIUtil.initial(name), size: size * 0.4, color: .white, weight: .semibold)
     label.textAlignment = .center
     label.backgroundColor = UIUtil.avatarColor(id)
-    label.layer.cornerRadius = size / 2
+    label.layer.cornerRadius = size * 0.18
     label.layer.masksToBounds = true
     label.translatesAutoresizingMaskIntoConstraints = false
     label.widthAnchor.constraint(equalToConstant: size).isActive = true

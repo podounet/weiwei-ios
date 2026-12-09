@@ -1,5 +1,6 @@
 import UIKit
 import AVFoundation
+import UniformTypeIdentifiers
 
 /// 聊天页：历史消息 + WS 实时消息 + 文字发送 + 发起语音/视频通话
 final class ChatViewController: UIViewController, WsListener {
@@ -28,7 +29,7 @@ final class ChatViewController: UIViewController, WsListener {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = Theme.bg
+        view.backgroundColor = Theme.chatBg
         buildUI()
         voice.onFinish = { [weak self] url, duration in
             self?.sendVoice(url: url, duration: duration)
@@ -38,8 +39,11 @@ final class ChatViewController: UIViewController, WsListener {
     }
 
     private func buildUI() {
+        view.backgroundColor = Theme.chatBg
+
+        // 顶部栏（对齐 Android：返回 / 标题 / 未读 / 搜索 / 语音通话 / 视频通话）
         let topBar = UIView()
-        topBar.backgroundColor = Theme.card
+        topBar.backgroundColor = Theme.header
         topBar.translatesAutoresizingMaskIntoConstraints = false
 
         let back = UIButton(type: .system)
@@ -48,26 +52,28 @@ final class ChatViewController: UIViewController, WsListener {
         back.addTarget(self, action: #selector(backTapped), for: .touchUpInside)
         back.translatesAutoresizingMaskIntoConstraints = false
 
-        let title = makeLabel(titleText, size: 17, color: Theme.text, weight: .semibold)
+        let title = makeLabel(titleText, size: 17, color: Theme.text, weight: .bold)
         title.translatesAutoresizingMaskIntoConstraints = false
-        let audio = UIButton(type: .system)
-        audio.setImage(UIImage(systemName: "phone"), for: .normal)
-        audio.tintColor = Theme.text
-        audio.addTarget(self, action: #selector(audioCallTapped), for: .touchUpInside)
-        audio.translatesAutoresizingMaskIntoConstraints = false
-        let video = UIButton(type: .system)
-        video.setImage(UIImage(systemName: "video"), for: .normal)
-        video.tintColor = Theme.text
-        video.addTarget(self, action: #selector(videoCallTapped), for: .touchUpInside)
-        video.translatesAutoresizingMaskIntoConstraints = false
-        audio.isHidden = peerId <= 0 && convId <= 0
-        video.isHidden = peerId <= 0 && convId <= 0
 
+        let readStatus = makeLabel("未读", size: 11, color: Theme.sub)
+        readStatus.translatesAutoresizingMaskIntoConstraints = false
+        readStatus.isHidden = peerId <= 0
+
+        let search = iconButton("magnifyingglass", #selector(searchChatTapped))
+        let audio = iconButton("phone", #selector(audioCallTapped))
+        let video = iconButton("video", #selector(videoCallTapped))
         topBar.addSubview(back)
         topBar.addSubview(title)
+        topBar.addSubview(readStatus)
+        topBar.addSubview(search)
         topBar.addSubview(audio)
         topBar.addSubview(video)
         view.addSubview(topBar)
+
+        let topLine = UIView()
+        topLine.backgroundColor = Theme.line
+        topLine.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(topLine)
 
         table.translatesAutoresizingMaskIntoConstraints = false
         table.backgroundColor = .clear
@@ -76,40 +82,39 @@ final class ChatViewController: UIViewController, WsListener {
         table.register(MessageCell.self, forCellReuseIdentifier: MessageCell.reuseId)
         table.estimatedRowHeight = 56
         table.rowHeight = UITableView.automaticDimension
+        table.contentInset = UIEdgeInsets(top: 6, left: 0, bottom: 6, right: 0)
         view.addSubview(table)
 
+        // 底部输入栏（对齐 Android：图片 / 文件 / 日程 / 更多 / 语音 / 输入框 / 发送）
         let inputBar = UIView()
-        inputBar.backgroundColor = Theme.card
+        inputBar.backgroundColor = Theme.header
         inputBar.translatesAutoresizingMaskIntoConstraints = false
+
+        let imageBtn = toolButton("photo", #selector(imageTapped))
+        let fileBtn = toolButton("folder", #selector(fileTapped))
+        let calendarBtn = toolButton("calendar", #selector(calendarTapped))
+        let moreButton = toolButton("plus.circle", #selector(moreTapped))
+        let recordButton = toolButton("mic", #selector(recordTapped))
+        self.recordButton = recordButton
+
         input.translatesAutoresizingMaskIntoConstraints = false
         input.placeholder = "输入消息…"
-        input.backgroundColor = Theme.bg
-        input.layer.cornerRadius = 20
+        input.backgroundColor = Theme.pageBg
+        input.layer.cornerRadius = 19
         input.font = UIFont.systemFont(ofSize: 16)
         input.leftView = UIView(frame: CGRect(x: 0, y: 0, width: 14, height: 1))
         input.leftViewMode = .always
+
         sendButton.translatesAutoresizingMaskIntoConstraints = false
-        sendButton.setTitle("发送", for: .normal)
-        sendButton.setTitleColor(.white, for: .normal)
-        sendButton.titleLabel?.font = UIFont.systemFont(ofSize: 14, weight: .semibold)
+        sendButton.setImage(UIImage(systemName: "paperplane.fill"), for: .normal)
+        sendButton.tintColor = .white
         sendButton.backgroundColor = Theme.brand
-        sendButton.layer.cornerRadius = 20
+        sendButton.layer.cornerRadius = 19
         sendButton.addTarget(self, action: #selector(sendTapped), for: .touchUpInside)
 
-        let moreButton = UIButton(type: .system)
-        moreButton.setImage(UIImage(systemName: "plus.circle"), for: .normal)
-        moreButton.tintColor = Theme.text
-        moreButton.addTarget(self, action: #selector(moreTapped), for: .touchUpInside)
-        moreButton.translatesAutoresizingMaskIntoConstraints = false
-
-        let recordButton = UIButton(type: .system)
-        recordButton.setImage(UIImage(systemName: "mic"), for: .normal)
-        recordButton.tintColor = Theme.text
-        recordButton.addTarget(self, action: #selector(recordTapped), for: .touchUpInside)
-        recordButton.translatesAutoresizingMaskIntoConstraints = false
-        self.recordButton = recordButton
-        inputBar.addSubview(moreButton)
-        inputBar.addSubview(recordButton)
+        for button in [imageBtn, fileBtn, calendarBtn, moreButton, recordButton] {
+            inputBar.addSubview(button)
+        }
         inputBar.addSubview(input)
         inputBar.addSubview(sendButton)
         view.addSubview(inputBar)
@@ -119,44 +124,149 @@ final class ChatViewController: UIViewController, WsListener {
             topBar.topAnchor.constraint(equalTo: safe.topAnchor),
             topBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             topBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            topBar.heightAnchor.constraint(equalToConstant: 52),
-            back.leadingAnchor.constraint(equalTo: topBar.leadingAnchor, constant: 8),
+            topBar.heightAnchor.constraint(equalToConstant: 56),
+            back.leadingAnchor.constraint(equalTo: topBar.leadingAnchor, constant: 4),
             back.centerYAnchor.constraint(equalTo: topBar.centerYAnchor),
-            back.widthAnchor.constraint(equalToConstant: 36),
-            title.leadingAnchor.constraint(equalTo: back.trailingAnchor, constant: 6),
+            back.widthAnchor.constraint(equalToConstant: 40),
+            back.heightAnchor.constraint(equalToConstant: 44),
+            title.leadingAnchor.constraint(equalTo: back.trailingAnchor, constant: 4),
             title.centerYAnchor.constraint(equalTo: topBar.centerYAnchor),
-            title.trailingAnchor.constraint(lessThanOrEqualTo: audio.leadingAnchor, constant: -8),
-            video.trailingAnchor.constraint(equalTo: topBar.trailingAnchor, constant: -14),
+            readStatus.leadingAnchor.constraint(equalTo: title.trailingAnchor, constant: 8),
+            readStatus.centerYAnchor.constraint(equalTo: topBar.centerYAnchor, constant: 2),
+            title.trailingAnchor.constraint(lessThanOrEqualTo: readStatus.leadingAnchor, constant: -4),
+            video.trailingAnchor.constraint(equalTo: topBar.trailingAnchor, constant: -4),
             video.centerYAnchor.constraint(equalTo: topBar.centerYAnchor),
-            video.widthAnchor.constraint(equalToConstant: 36),
-            audio.trailingAnchor.constraint(equalTo: video.leadingAnchor, constant: -10),
+            video.widthAnchor.constraint(equalToConstant: 40),
+            audio.trailingAnchor.constraint(equalTo: video.leadingAnchor, constant: -2),
             audio.centerYAnchor.constraint(equalTo: topBar.centerYAnchor),
-            audio.widthAnchor.constraint(equalToConstant: 36),
-            table.topAnchor.constraint(equalTo: topBar.bottomAnchor),
+            audio.widthAnchor.constraint(equalToConstant: 40),
+            search.trailingAnchor.constraint(equalTo: audio.leadingAnchor, constant: -2),
+            search.centerYAnchor.constraint(equalTo: topBar.centerYAnchor),
+            search.widthAnchor.constraint(equalToConstant: 40),
+            search.leadingAnchor.constraint(greaterThanOrEqualTo: readStatus.trailingAnchor, constant: 2),
+            topLine.topAnchor.constraint(equalTo: topBar.bottomAnchor),
+            topLine.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            topLine.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            topLine.heightAnchor.constraint(equalToConstant: 0.5),
+            table.topAnchor.constraint(equalTo: topLine.bottomAnchor),
             table.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             table.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             table.bottomAnchor.constraint(equalTo: inputBar.topAnchor),
             inputBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             inputBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             inputBar.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
-            inputBar.heightAnchor.constraint(equalToConstant: 56),
-            moreButton.leadingAnchor.constraint(equalTo: inputBar.leadingAnchor, constant: 8),
+            inputBar.heightAnchor.constraint(equalToConstant: 54),
+            imageBtn.leadingAnchor.constraint(equalTo: inputBar.leadingAnchor, constant: 6),
+            imageBtn.centerYAnchor.constraint(equalTo: inputBar.centerYAnchor),
+            imageBtn.widthAnchor.constraint(equalToConstant: 30),
+            imageBtn.heightAnchor.constraint(equalToConstant: 40),
+            fileBtn.leadingAnchor.constraint(equalTo: imageBtn.trailingAnchor, constant: 2),
+            fileBtn.centerYAnchor.constraint(equalTo: inputBar.centerYAnchor),
+            fileBtn.widthAnchor.constraint(equalToConstant: 30),
+            fileBtn.heightAnchor.constraint(equalToConstant: 40),
+            calendarBtn.leadingAnchor.constraint(equalTo: fileBtn.trailingAnchor, constant: 2),
+            calendarBtn.centerYAnchor.constraint(equalTo: inputBar.centerYAnchor),
+            calendarBtn.widthAnchor.constraint(equalToConstant: 30),
+            calendarBtn.heightAnchor.constraint(equalToConstant: 40),
+            moreButton.leadingAnchor.constraint(equalTo: calendarBtn.trailingAnchor, constant: 2),
             moreButton.centerYAnchor.constraint(equalTo: inputBar.centerYAnchor),
             moreButton.widthAnchor.constraint(equalToConstant: 30),
             moreButton.heightAnchor.constraint(equalToConstant: 40),
-            recordButton.leadingAnchor.constraint(equalTo: moreButton.trailingAnchor, constant: 4),
+            recordButton.leadingAnchor.constraint(equalTo: moreButton.trailingAnchor, constant: 2),
             recordButton.centerYAnchor.constraint(equalTo: inputBar.centerYAnchor),
-            recordButton.widthAnchor.constraint(equalToConstant: 36),
+            recordButton.widthAnchor.constraint(equalToConstant: 30),
             recordButton.heightAnchor.constraint(equalToConstant: 40),
-            input.leadingAnchor.constraint(equalTo: recordButton.trailingAnchor, constant: 6),
+            input.leadingAnchor.constraint(equalTo: recordButton.trailingAnchor, constant: 4),
             input.centerYAnchor.constraint(equalTo: inputBar.centerYAnchor),
-            input.heightAnchor.constraint(equalToConstant: 40),
-            sendButton.leadingAnchor.constraint(equalTo: input.trailingAnchor, constant: 8),
-            sendButton.trailingAnchor.constraint(equalTo: inputBar.trailingAnchor, constant: -10),
+            input.heightAnchor.constraint(equalToConstant: 38),
+            sendButton.leadingAnchor.constraint(equalTo: input.trailingAnchor, constant: 6),
+            sendButton.trailingAnchor.constraint(equalTo: inputBar.trailingAnchor, constant: -8),
             sendButton.centerYAnchor.constraint(equalTo: inputBar.centerYAnchor),
-            sendButton.widthAnchor.constraint(equalToConstant: 64),
-            sendButton.heightAnchor.constraint(equalToConstant: 40)
+            sendButton.widthAnchor.constraint(equalToConstant: 38),
+            sendButton.heightAnchor.constraint(equalToConstant: 38)
         ])
+    }
+
+    private func iconButton(_ symbol: String, _ action: Selector) -> UIButton {
+        let button = UIButton(type: .system)
+        button.setImage(UIImage(systemName: symbol), for: .normal)
+        button.tintColor = Theme.text
+        button.addTarget(self, action: action, for: .touchUpInside)
+        button.translatesAutoresizingMaskIntoConstraints = false
+        return button
+    }
+
+    private func toolButton(_ symbol: String, _ action: Selector) -> UIButton {
+        let button = iconButton(symbol, action)
+        button.tintColor = Theme.text
+        return button
+    }
+
+    @objc private func imageTapped() {
+        pickMedia(image: true)
+    }
+
+    @objc private func fileTapped() {
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.data, .item], asCopy: true)
+        picker.delegate = self
+        picker.allowsMultipleSelection = false
+        present(picker, animated: true)
+    }
+
+    @objc private func calendarTapped() {
+        let alert = UIAlertController(title: "发送日程", message: nil, preferredStyle: .alert)
+        alert.addTextField { $0.placeholder = "日程内容，如：周五 15:00 评审" }
+        alert.addAction(UIAlertAction(title: "发送", style: .default) { _ in
+            let text = alert.textFields?.first?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            guard !text.isEmpty else { return }
+            let body = "📅 " + text
+            Task {
+                do {
+                    _ = try await AppState.shared.api.sendText(convId: self.convId, body: body)
+                    await MainActor.run { self.loadMessages() }
+                } catch {
+                    await MainActor.run { self.showError("日程发送失败：\(error.localizedDescription)") }
+                }
+            }
+        })
+        alert.addAction(UIAlertAction(title: "取消", style: .cancel))
+        present(alert, animated: true)
+    }
+
+    @objc private func searchChatTapped() {
+        let alert = UIAlertController(title: "搜索聊天记录", message: nil, preferredStyle: .alert)
+        alert.addTextField { $0.placeholder = "输入关键词" }
+        alert.addAction(UIAlertAction(title: "搜索", style: .default) { _ in
+            let keyword = alert.textFields?.first?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            guard !keyword.isEmpty else { return }
+            if let index = self.messages.firstIndex(where: { $0.body.contains(keyword) }) {
+                self.table.scrollToRow(at: IndexPath(row: index, section: 0), at: .middle, animated: true)
+            } else {
+                self.showError("没有找到包含「\(keyword)」的消息")
+            }
+        })
+        alert.addAction(UIAlertAction(title: "取消", style: .cancel))
+        present(alert, animated: true)
+    }
+
+    private func sendFileMessage(url: URL, name: String) {
+        Task {
+            do {
+                let mime = "application/octet-stream"
+                let up = try await AppState.shared.api.upload(fileURL: url, mime: mime)
+                guard let file = up["file"] as? [String: Any] else { return }
+                let fileId = file["id"] as? String ?? ""
+                let size = (file["size"] as? NSNumber)?.int64Value ?? 0
+                let extra: [String: Any] = [
+                    "fileId": fileId, "name": name, "size": size, "mime": mime
+                ]
+                _ = try await AppState.shared.api.sendMessage(convId: convId, type: "file",
+                                                              body: name, extra: extra)
+                await MainActor.run { self.loadMessages() }
+            } catch {
+                await MainActor.run { self.showError("文件发送失败：\(error.localizedDescription)") }
+            }
+        }
     }
 
     private func loadMessages() {
@@ -516,4 +626,20 @@ extension ChatViewController: UIImagePickerControllerDelegate, UINavigationContr
     }
 
     func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { picker.dismiss(animated: true) }
+}
+
+
+extension ChatViewController: UIDocumentPickerDelegate {
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        guard let url = urls.first else { return }
+        let access = url.startAccessingSecurityScopedResource()
+        defer { if access { url.stopAccessingSecurityScopedResource() } }
+        let name = url.lastPathComponent.isEmpty ? "文件" : url.lastPathComponent
+        if let data = try? Data(contentsOf: url) {
+            let tmp = FileManager.default.temporaryDirectory
+                .appendingPathComponent("chat_file_\(Int(Date().timeIntervalSince1970))_\(name)")
+            try? data.write(to: tmp)
+            sendFileMessage(url: tmp, name: name)
+        }
+    }
 }
