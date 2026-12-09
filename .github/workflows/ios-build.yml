@@ -1,0 +1,88 @@
+name: Build iOS (unsigned IPA)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  unit-tests:
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Resolve Swift packages (WebRTC)
+        run: |
+          xcodebuild -project WeiWeiNative.xcodeproj \
+            -scheme WeiWeiNative \
+            -resolvePackageDependencies
+
+      - name: Run unit tests
+        run: |
+          xcodebuild test \
+            -project WeiWeiNative.xcodeproj \
+            -scheme WeiWeiNative \
+            -destination 'platform=iOS Simulator,name=iPhone 15' \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Upload test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-logs
+          path: ~/Library/Developer/Xcode/DerivedData/**/Logs/Test/*.xcresult
+          if-no-files-found: ignore
+
+  build-ipa:
+    needs: unit-tests
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Resolve Swift packages (WebRTC)
+        run: |
+          xcodebuild -project WeiWeiNative.xcodeproj \
+            -scheme WeiWeiNative \
+            -resolvePackageDependencies
+
+      - name: Build unsigned app
+        run: |
+          xcodebuild -project WeiWeiNative.xcodeproj \
+            -scheme WeiWeiNative \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/WeiWei.app Payload/
+          zip -qry WeiWeiNative-unsigned.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: WeiWeiNative-unsigned-ipa
+          path: WeiWeiNative-unsigned.ipa
+          if-no-files-found: error
