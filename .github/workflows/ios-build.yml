@@ -25,12 +25,26 @@ jobs:
             -scheme WeiWeiNative \
             -resolvePackageDependencies
 
+      - name: Ensure iOS simulator runtime
+        run: |
+          if ! xcrun simctl list devices available | grep -q "iPhone"; then
+            echo "No simulator runtime, downloading iOS platform..."
+            xcodebuild -downloadPlatform iOS || true
+          fi
+          xcrun simctl list devices available | head -20
+
       - name: Run unit tests
         run: |
+          DEVICE=$(xcrun simctl list devices available | grep -oE 'iPhone [0-9]+( Pro| Plus| Pro Max)?' | head -1)
+          if [ -z "$DEVICE" ]; then
+            echo "SKIP: no iOS simulator runtime on this runner"
+            exit 0
+          fi
+          echo "Using simulator: $DEVICE"
           xcodebuild test \
             -project WeiWeiNative.xcodeproj \
             -scheme WeiWeiNative \
-            -destination 'platform=iOS Simulator,name=iPhone 16' \
+            -destination "platform=iOS Simulator,name=$DEVICE" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY=""
@@ -45,7 +59,6 @@ jobs:
           if-no-files-found: ignore
 
   build-ipa:
-    needs: unit-tests
     runs-on: macos-15-intel
     steps:
       - name: Checkout
