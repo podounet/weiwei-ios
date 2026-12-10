@@ -21,9 +21,13 @@ jobs:
 
       - name: Resolve Swift packages (WebRTC)
         run: |
-          xcodebuild -project WeiWeiNative.xcodeproj \
-            -scheme WeiWeiNative \
-            -resolvePackageDependencies
+          for i in 1 2 3 4 5; do
+            xcodebuild -project WeiWeiNative.xcodeproj \
+              -scheme WeiWeiNative \
+              -resolvePackageDependencies && break
+            echo "WebRTC download retry $i failed, sleep 20s"
+            sleep 20
+          done
 
       - name: Ensure iOS simulator runtime
         run: |
@@ -72,9 +76,13 @@ jobs:
 
       - name: Resolve Swift packages (WebRTC)
         run: |
-          xcodebuild -project WeiWeiNative.xcodeproj \
-            -scheme WeiWeiNative \
-            -resolvePackageDependencies
+          for i in 1 2 3 4 5; do
+            xcodebuild -project WeiWeiNative.xcodeproj \
+              -scheme WeiWeiNative \
+              -resolvePackageDependencies && break
+            echo "WebRTC download retry $i failed, sleep 20s"
+            sleep 20
+          done
 
       - name: Build unsigned app
         run: |
