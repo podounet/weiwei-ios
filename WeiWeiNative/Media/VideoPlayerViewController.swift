@@ -20,6 +20,7 @@ final class VideoPlayerViewController: UIViewController {
     private let counterLabel = UILabel()
     private let progress = UISlider()
     private let previewImage = UIImageView()
+    private let timeline = VideoTimelineView()
     private var isScrubbing = false
     private let playButton = UIButton(type: .system)
     private let speedButton = UIButton(type: .system)
@@ -206,6 +207,23 @@ final class VideoPlayerViewController: UIViewController {
         previewImage.isUserInteractionEnabled = false
         previewImage.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(previewImage)
+
+        timeline.translatesAutoresizingMaskIntoConstraints = false
+        timeline.onSeek = { [weak self] seconds in
+            guard let self = self else { return }
+            self.player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600))
+            self.previewImage.isHidden = true
+        }
+        timeline.onScrub = { [weak self] seconds in
+            guard let self = self, self.urls.indices.contains(self.index),
+                  let url = URL(string: self.urls[self.index], relativeTo: AppConfig.baseURL) else { return }
+            self.previewImage.isHidden = false
+            ThumbnailCache.shared.frame(for: url, seconds: seconds) { [weak self] image in
+                guard let self = self, !self.previewImage.isHidden else { return }
+                if let image = image { self.previewImage.image = image }
+            }
+        }
+        view.addSubview(timeline)
         view.addSubview(bottom)
 
         let safe = view.safeAreaLayoutGuide
@@ -224,12 +242,17 @@ final class VideoPlayerViewController: UIViewController {
             counterLabel.centerYAnchor.constraint(equalTo: topBar.centerYAnchor),
             controlScroll.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             controlScroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            controlScroll.bottomAnchor.constraint(equalTo: bottom.topAnchor, constant: -6),
+            controlScroll.bottomAnchor.constraint(equalTo: timeline.topAnchor, constant: -6),
             controlScroll.heightAnchor.constraint(equalToConstant: 40),
             controls.leadingAnchor.constraint(equalTo: controlScroll.contentLayoutGuide.leadingAnchor, constant: 12),
             controls.trailingAnchor.constraint(equalTo: controlScroll.contentLayoutGuide.trailingAnchor, constant: -12),
             controls.centerYAnchor.constraint(equalTo: controlScroll.centerYAnchor),
             controls.heightAnchor.constraint(equalToConstant: 36),
+            timeline.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 12),
+            timeline.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -12),
+            timeline.bottomAnchor.constraint(equalTo: bottom.topAnchor, constant: -6),
+            timeline.heightAnchor.constraint(equalToConstant: 34),
+            previewImage.bottomAnchor.constraint(equalTo: timeline.topAnchor, constant: -6),
             bottom.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             bottom.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             bottom.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -8),
@@ -240,7 +263,6 @@ final class VideoPlayerViewController: UIViewController {
             progress.leadingAnchor.constraint(equalTo: playButton.trailingAnchor, constant: 10),
             progress.trailingAnchor.constraint(equalTo: bottom.trailingAnchor, constant: -14),
             progress.centerYAnchor.constraint(equalTo: bottom.centerYAnchor),
-            previewImage.bottomAnchor.constraint(equalTo: bottom.topAnchor, constant: -6),
             previewImage.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             previewImage.widthAnchor.constraint(equalToConstant: 180),
             previewImage.heightAnchor.constraint(equalToConstant: 101),
@@ -304,6 +326,10 @@ final class VideoPlayerViewController: UIViewController {
         }
         player.playImmediately(atRate: currentSpeed)
         updatePlayButton()
+        if let url = URL(string: raw, relativeTo: AppConfig.baseURL) {
+            let total = item.duration.seconds
+            timeline.configure(url: url, duration: total.isFinite && total > 0 ? total : 1)
+        }
         scheduleHide()
     }
 
@@ -323,6 +349,7 @@ final class VideoPlayerViewController: UIViewController {
             progress.maximumValue = Float(total)
             progress.value = Float(current)
         }
+        timeline.setProgress(seconds: current)
         if !resumedOnce, pendingResume > 3, pendingResume < total - 3 {
             resumedOnce = true
             player.seek(to: CMTime(seconds: pendingResume, preferredTimescale: 600))
