@@ -83,10 +83,12 @@ final class VideoPlayerViewController: UIViewController {
         saveProgress()
         if urls.indices.contains(index) {
             let key = "video_watched_" + String(abs(urls[index].hashValue))
+            let now = Date().timeIntervalSince1970 * 1000
             defaults.set(maxWatched, forKey: key)
+            defaults.set(now, forKey: "video_watched_ts_" + String(abs(urls[index].hashValue)))
             if maxWatched > 0 {
                 Task {
-                    try? await AppState.shared.api.setMediaProgress(key: key, seconds: maxWatched)
+                    try? await AppState.shared.api.setMediaProgress(key: key, seconds: maxWatched, updatedAt: now)
                 }
             }
         }
@@ -341,15 +343,25 @@ final class VideoPlayerViewController: UIViewController {
             let total = item.duration.seconds
             let watchedKey = "video_watched_" + String(abs(raw.hashValue))
             watchedCloudKey = watchedKey
+            let localTsKey = "video_watched_ts_" + String(abs(raw.hashValue))
+            let localTs = defaults.double(forKey: localTsKey)
             maxWatched = defaults.double(forKey: watchedKey)
             timeline.configure(url: url, duration: total.isFinite && total > 0 ? total : 1,
                                watchedSeconds: maxWatched)
             Task { [weak self] in
                 guard let self = self else { return }
-                if let cloud = try? await AppState.shared.api.mediaProgress(),
-                   let v = cloud[watchedKey], v > self.maxWatched {
-                    self.maxWatched = v
-                    self.timeline.setWatched(seconds: v)
+                guard let cloud = try? await AppState.shared.api.mediaProgress(),
+                      let entry = cloud[watchedKey] else { return }
+                // 时间戳优先：云端更新则采用云端；否则保留本机
+                if entry.updatedAt > localTs && entry.seconds != self.maxWatched {
+                    self.maxWatched = entry.seconds
+                    self.defaults.set(entry.seconds, forKey: watchedKey)
+                    self.defaults.set(entry.updatedAt, forKey: localTsKey)
+                    self.timeline.setWatched(seconds: entry.seconds)
+                } else if entry.updatedAt == localTs && entry.seconds > self.maxWatched {
+                    self.maxWatched = entry.seconds
+                    self.defaults.set(entry.seconds, forKey: watchedKey)
+                    self.timeline.setWatched(seconds: entry.seconds)
                 }
             }
         }

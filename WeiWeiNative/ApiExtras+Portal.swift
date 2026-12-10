@@ -1,5 +1,10 @@
 import Foundation
 
+struct WatchedProgress {
+    let seconds: Double
+    let updatedAt: Double
+}
+
 // MARK: - Portal / 全局搜索 / 扫码加群
 
 extension Api {
@@ -19,19 +24,31 @@ extension Api {
         try await request("POST", "/api/join/group", body: ["cid": cid, "t": token])
     }
 
-    /// 观看进度（换机保留）
-    func mediaProgress() async throws -> [String: Double] {
+    /// 观看进度（带时间戳，按时间戳优先合并，换机保留）
+    func mediaProgress() async throws -> [String: WatchedProgress] {
         let r = try await request("GET", "/api/media/progress")
         guard let items = r["items"] as? [String: Any] else { return [:] }
-        var out: [String: Double] = [:]
+        var out: [String: WatchedProgress] = [:]
         for (k, v) in items {
-            if let n = v as? NSNumber { out[k] = n.doubleValue }
+            if let dict = v as? [String: Any], let s = dict["seconds"] as? NSNumber {
+                let ts = (dict["updatedAt"] as? NSNumber)?.doubleValue ?? 0
+                out[k] = WatchedProgress(seconds: s.doubleValue, updatedAt: ts)
+            } else if let n = v as? NSNumber {
+                out[k] = WatchedProgress(seconds: n.doubleValue, updatedAt: 0)
+            }
         }
         return out
     }
 
-    func setMediaProgress(key: String, seconds: Double) async throws {
-        _ = try await request("PUT", "/api/media/progress", body: ["items": [key: seconds]])
+    func setMediaProgress(key: String, seconds: Double, updatedAt: Double = Date().timeIntervalSince1970 * 1000) async throws {
+        _ = try await request("PUT", "/api/media/progress",
+                              body: ["items": [key: ["seconds": seconds, "updatedAt": updatedAt]]])
+    }
+
+    /// 服务端预生成的时间轴 sprite（CDN 缓存）
+    func mediaTimeline(url: String, count: Int) async throws -> [String: Any] {
+        let encoded = url.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? url
+        return try await request("GET", "/api/media/timeline?url=\(encoded)&count=\(count)")
     }
 
     /// 群二维码（返回 url / token 等）
