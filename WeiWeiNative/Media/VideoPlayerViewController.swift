@@ -22,6 +22,7 @@ final class VideoPlayerViewController: UIViewController {
     private let previewImage = UIImageView()
     private let timeline = VideoTimelineView()
     private var maxWatched: Double = 0
+    private var watchedCloudKey: String = ""
     private var isScrubbing = false
     private let playButton = UIButton(type: .system)
     private let speedButton = UIButton(type: .system)
@@ -83,6 +84,11 @@ final class VideoPlayerViewController: UIViewController {
         if urls.indices.contains(index) {
             let key = "video_watched_" + String(abs(urls[index].hashValue))
             defaults.set(maxWatched, forKey: key)
+            if maxWatched > 0 {
+                Task {
+                    try? await AppState.shared.api.setMediaProgress(key: key, seconds: maxWatched)
+                }
+            }
         }
         if !backgroundPlay {
             player.pause()
@@ -334,9 +340,18 @@ final class VideoPlayerViewController: UIViewController {
         if let url = URL(string: raw, relativeTo: AppConfig.baseURL) {
             let total = item.duration.seconds
             let watchedKey = "video_watched_" + String(abs(raw.hashValue))
+            watchedCloudKey = watchedKey
             maxWatched = defaults.double(forKey: watchedKey)
             timeline.configure(url: url, duration: total.isFinite && total > 0 ? total : 1,
                                watchedSeconds: maxWatched)
+            Task { [weak self] in
+                guard let self = self else { return }
+                if let cloud = try? await AppState.shared.api.mediaProgress(),
+                   let v = cloud[watchedKey], v > self.maxWatched {
+                    self.maxWatched = v
+                    self.timeline.setWatched(seconds: v)
+                }
+            }
         }
         scheduleHide()
     }

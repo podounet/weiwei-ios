@@ -106,6 +106,7 @@ final class VideoTimelineView: UIView {
         if let data = try? JSONSerialization.data(withJSONObject: manifestObj) {
             try? data.write(to: manifest)
         }
+        DispatchQueue.global(qos: .utility).async { Self.pruneIfNeeded() }
     }
 
     // MARK: - 状态
@@ -192,6 +193,43 @@ final class VideoTimelineView: UIView {
             onSeek?(t)
         default:
             break
+        }
+    }
+
+    private static var prunedThisLaunch = false
+
+    /// 时间轴帧缓存 LRU：最多保留 50 个视频、总大小不超过 200MB
+    static func pruneIfNeeded(maxVideos: Int = 50, maxBytes: Int64 = 200 * 1024 * 1024) {
+        guard !prunedThisLaunch else { return }
+        prunedThisLaunch = true
+        let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        let root = base.appendingPathComponent("timeline_thumbs", isDirectory: true)
+        guard let folders = try? FileManager.default.contentsOfDirectory(
+            at: root,
+            includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey],
+            options: [.skipsHiddenFiles]) else { return }
+        var entries: [(URL, Date, Int64)] = []
+        for folder in folders {
+            let values = try? folder.resourceValues(forKeys: [.contentModificationDateKey])
+            let date = values?.contentModificationDate ?? Date.distantPast
+            var size: Int64 = 0
+            if let files = try? FileManager.default.contentsOfDirectory(at: folder,
+                                                                        includingPropertiesForKeys: [.fileSizeKey],
+                                                                        options: [.skipsHiddenFiles]) {
+                for f in files {
+                    size += Int64((try? f.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
+                }
+            }
+            entries.append((folder, date, size))
+        }
+        entries.sort { $0.1 > $1.1 }
+        var total: Int64 = 0
+        for (index, entry) in entries.enumerated() {
+            total += entry.2
+            if index >= maxVideos || total > maxBytes {
+                try? FileManager.default.removeItem(at: entry.0)
+            }
         }
     }
 
