@@ -21,6 +21,7 @@ final class VideoPlayerViewController: UIViewController {
     private let progress = UISlider()
     private let previewImage = UIImageView()
     private let timeline = VideoTimelineView()
+    private var maxWatched: Double = 0
     private var isScrubbing = false
     private let playButton = UIButton(type: .system)
     private let speedButton = UIButton(type: .system)
@@ -79,6 +80,10 @@ final class VideoPlayerViewController: UIViewController {
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         saveProgress()
+        if urls.indices.contains(index) {
+            let key = "video_watched_" + String(abs(urls[index].hashValue))
+            defaults.set(maxWatched, forKey: key)
+        }
         if !backgroundPlay {
             player.pause()
         }
@@ -328,7 +333,10 @@ final class VideoPlayerViewController: UIViewController {
         updatePlayButton()
         if let url = URL(string: raw, relativeTo: AppConfig.baseURL) {
             let total = item.duration.seconds
-            timeline.configure(url: url, duration: total.isFinite && total > 0 ? total : 1)
+            let watchedKey = "video_watched_" + String(abs(raw.hashValue))
+            maxWatched = defaults.double(forKey: watchedKey)
+            timeline.configure(url: url, duration: total.isFinite && total > 0 ? total : 1,
+                               watchedSeconds: maxWatched)
         }
         scheduleHide()
     }
@@ -350,6 +358,18 @@ final class VideoPlayerViewController: UIViewController {
             progress.value = Float(current)
         }
         timeline.setProgress(seconds: current)
+        if let ranges = item.loadedTimeRanges as? [NSValue], !ranges.isEmpty {
+            let list: [(Double, Double)] = ranges.map {
+                let r = $0.timeRangeValue
+                let s = r.start.seconds
+                return (s, s + r.duration.seconds)
+            }
+            timeline.setBuffered(ranges: list)
+        }
+        if player.rate > 0, current > maxWatched {
+            maxWatched = current
+            timeline.setWatched(seconds: maxWatched)
+        }
         if !resumedOnce, pendingResume > 3, pendingResume < total - 3 {
             resumedOnce = true
             player.seek(to: CMTime(seconds: pendingResume, preferredTimescale: 600))
