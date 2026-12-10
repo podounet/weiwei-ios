@@ -19,6 +19,8 @@ final class VideoPlayerViewController: UIViewController {
     private let titleLabel = UILabel()
     private let counterLabel = UILabel()
     private let progress = UISlider()
+    private let previewImage = UIImageView()
+    private var isScrubbing = false
     private let playButton = UIButton(type: .system)
     private let speedButton = UIButton(type: .system)
     private let subtitleLabel = UILabel()
@@ -186,12 +188,24 @@ final class VideoPlayerViewController: UIViewController {
         progress.minimumTrackTintColor = .white
         progress.addTarget(self, action: #selector(seekChanged(_:)), for: .valueChanged)
         progress.addTarget(self, action: #selector(seekEnded(_:)), for: [.touchUpInside, .touchUpOutside, .touchCancel])
+        progress.addTarget(self, action: #selector(scrubBegan), for: .touchDown)
         playButton.setImage(UIImage(systemName: "pause.fill"), for: .normal)
         playButton.tintColor = .white
         playButton.addTarget(self, action: #selector(playTapped), for: .touchUpInside)
         playButton.translatesAutoresizingMaskIntoConstraints = false
         bottom.addSubview(progress)
         bottom.addSubview(playButton)
+
+        previewImage.contentMode = .scaleAspectFit
+        previewImage.backgroundColor = .black
+        previewImage.layer.cornerRadius = 6
+        previewImage.layer.masksToBounds = true
+        previewImage.layer.borderWidth = 1
+        previewImage.layer.borderColor = UIColor(white: 1, alpha: 0.4).cgColor
+        previewImage.isHidden = true
+        previewImage.isUserInteractionEnabled = false
+        previewImage.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(previewImage)
         view.addSubview(bottom)
 
         let safe = view.safeAreaLayoutGuide
@@ -226,6 +240,10 @@ final class VideoPlayerViewController: UIViewController {
             progress.leadingAnchor.constraint(equalTo: playButton.trailingAnchor, constant: 10),
             progress.trailingAnchor.constraint(equalTo: bottom.trailingAnchor, constant: -14),
             progress.centerYAnchor.constraint(equalTo: bottom.centerYAnchor),
+            previewImage.bottomAnchor.constraint(equalTo: bottom.topAnchor, constant: -6),
+            previewImage.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            previewImage.widthAnchor.constraint(equalToConstant: 180),
+            previewImage.heightAnchor.constraint(equalToConstant: 101),
             subtitleLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
             subtitleLabel.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),
             subtitleLabel.bottomAnchor.constraint(equalTo: controlScroll.topAnchor, constant: -10),
@@ -343,13 +361,28 @@ final class VideoPlayerViewController: UIViewController {
         playButton.setImage(UIImage(systemName: player.rate > 0 ? "pause.fill" : "play.fill"), for: .normal)
     }
 
+    @objc private func scrubBegan() {
+        isScrubbing = true
+        previewImage.isHidden = false
+    }
+
     @objc private func seekChanged(_ s: UISlider) {
         isSeeking = true
-        player.seek(to: CMTime(seconds: Double(s.value), preferredTimescale: 600))
+        let seconds = Double(s.value)
+        player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600))
+        if isScrubbing, urls.indices.contains(index),
+           let url = URL(string: urls[index], relativeTo: AppConfig.baseURL) {
+            ThumbnailCache.shared.frame(for: url, seconds: seconds) { [weak self] image in
+                guard let self = self, self.isScrubbing else { return }
+                if let image = image { self.previewImage.image = image }
+            }
+        }
     }
 
     @objc private func seekEnded(_ s: UISlider) {
         isSeeking = false
+        isScrubbing = false
+        previewImage.isHidden = true
     }
 
     @objc private func closeTapped() { dismiss(animated: true) }

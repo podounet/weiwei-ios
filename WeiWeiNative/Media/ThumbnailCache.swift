@@ -86,7 +86,36 @@ final class ThumbnailCache {
         }
     }
 
+    private let frameCache = NSCache<NSString, UIImage>()
+
+    /// 进度条拖动预览帧（按秒缓存，最多 60 张）
+    func frame(for url: URL, seconds: Double, completion: @escaping (UIImage?) -> Void) {
+        let bucket = Int(seconds.rounded())
+        let k = key(for: url) + "#\(bucket)"
+        if let img = frameCache.object(forKey: k as NSString) {
+            completion(img)
+            return
+        }
+        let asset = AVURLAsset(url: url)
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: 320, height: 320)
+        generator.requestedTimeToleranceBefore = CMTime(seconds: 1.0, preferredTimescale: 600)
+        generator.requestedTimeToleranceAfter = CMTime(seconds: 1.0, preferredTimescale: 600)
+        let time = CMTime(seconds: max(0, seconds), preferredTimescale: 600)
+        generator.generateCGImagesAsynchronously(forTimes: [NSValue(time: time)]) { [weak self] _, cg, _, result, _ in
+            guard result == .succeeded, let cg = cg else {
+                DispatchQueue.main.async { completion(nil) }
+                return
+            }
+            let image = UIImage(cgImage: cg)
+            self?.frameCache.setObject(image, forKey: k as NSString)
+            DispatchQueue.main.async { completion(image) }
+        }
+    }
+
     func clear() {
+        frameCache.removeAllObjects()
         cache.removeAllObjects()
         if let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) {
             files.forEach { try? FileManager.default.removeItem(at: $0) }

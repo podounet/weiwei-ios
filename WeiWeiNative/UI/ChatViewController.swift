@@ -271,6 +271,8 @@ final class ChatViewController: UIViewController, WsListener {
     }
 
     private func loadMessages() {
+        let start = CFAbsoluteTimeGetCurrent()
+        PerfTracer.begin("ChatLoad")
         Task {
             do {
                 let raw = try await AppState.shared.api.messages(convId: convId, limit: 50)
@@ -283,6 +285,8 @@ final class ChatViewController: UIViewController, WsListener {
                     self.scrollToBottom()
                     self.loadReads()
                     Task { try? await AppState.shared.api.markRead(convId: self.convId) }
+                    PerfTracer.end("ChatLoad")
+                    PerfTracer.recordChatLoad((CFAbsoluteTimeGetCurrent() - start) * 1000)
                 }
             } catch {
                 await MainActor.run { self.showError(error.localizedDescription) }

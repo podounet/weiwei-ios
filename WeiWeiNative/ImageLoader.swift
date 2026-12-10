@@ -48,10 +48,12 @@ final class ImageLoader {
             self.lock.lock()
             self.tasks.removeValue(forKey: url as NSURL)
             self.lock.unlock()
+            let decodeStart = CFAbsoluteTimeGetCurrent()
             guard let data = data, let image = ImageLoader.decode(data) else {
                 DispatchQueue.main.async { completion(nil) }
                 return
             }
+            PerfTracer.recordImageDecode((CFAbsoluteTimeGetCurrent() - decodeStart) * 1000)
             let cost = Int(data.count)
             self.cache.setObject(image, forKey: url as NSURL, cost: cost)
             if let http = response as? HTTPURLResponse, http.statusCode >= 400 {

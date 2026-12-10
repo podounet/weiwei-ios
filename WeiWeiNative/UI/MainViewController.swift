@@ -546,12 +546,18 @@ final class MainViewController: UIViewController, WsListener {
     // MARK: - 数据
 
     private func loadConvs() {
+        if convs.isEmpty, !PrefetchStore.convs.isEmpty {
+            convs = PrefetchStore.convs
+            convTable.backgroundView = nil
+            convTable.reloadData()
+        }
         Task {
             do {
                 let raw = try await AppState.shared.api.convs()
                 let list = raw.map { Conv.make($0) }
                 await MainActor.run {
                     self.convs = list
+                    PrefetchStore.update(convs: list)
                     self.convTable.backgroundView = nil
                     self.convTable.reloadData()
                 }
@@ -560,12 +566,18 @@ final class MainViewController: UIViewController, WsListener {
     }
 
     private func loadContacts() {
+        if contacts.isEmpty, !PrefetchStore.contacts.isEmpty {
+            contacts = PrefetchStore.contacts
+            contactTable.backgroundView = nil
+            contactTable.reloadData()
+        }
         Task {
             do {
                 let raw = try await AppState.shared.api.contacts()
                 let list = raw.map { Contact.make($0) }
                 await MainActor.run {
                     self.contacts = list
+                    PrefetchStore.update(contacts: list)
                     self.contactTable.backgroundView = nil
                     self.contactTable.reloadData()
                 }

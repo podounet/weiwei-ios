@@ -22,5 +22,6 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                                    diskPath: "http_cache")
         self.window = window
         AppState.shared.window = window
+        PrefetchStore.warmUpIfNeeded()
     }
 }

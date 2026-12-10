@@ -42,6 +42,8 @@ final class MomentsViewController: UIViewController {
     }
 
     private func load() {
+        let start = CFAbsoluteTimeGetCurrent()
+        PerfTracer.begin("MomentsLoad")
         Task {
             do {
                 let list = try await AppState.shared.api.moments(before: lastId, limit: 20)

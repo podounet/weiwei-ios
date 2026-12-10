@@ -64,6 +64,7 @@ final class PerfHUDViewController: UIViewController {
     private let fpsLabel = UILabel()
     private let memLabel = UILabel()
     private let cacheLabel = UILabel()
+    private let loadLabel = UILabel()
     private let tipLabel = UILabel()
     private let bar = UIView()
 
@@ -78,7 +79,7 @@ final class PerfHUDViewController: UIViewController {
         card.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(card)
 
-        let stack = UIStackView(arrangedSubviews: [fpsLabel, memLabel, cacheLabel, tipLabel])
+        let stack = UIStackView(arrangedSubviews: [fpsLabel, memLabel, cacheLabel, loadLabel, tipLabel])
         stack.axis = .vertical
         stack.spacing = 12
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -90,7 +91,7 @@ final class PerfHUDViewController: UIViewController {
         bar.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(bar)
 
-        for label in [fpsLabel, memLabel, cacheLabel] {
+        for label in [fpsLabel, memLabel, cacheLabel, loadLabel] {
             label.font = UIFont.monospacedDigitSystemFont(ofSize: 20, weight: .semibold)
             label.textColor = Theme.text
             label.text = "—"
@@ -98,6 +99,8 @@ final class PerfHUDViewController: UIViewController {
         tipLabel.font = UIFont.systemFont(ofSize: 12)
         tipLabel.textColor = Theme.sub
         tipLabel.numberOfLines = 0
+        loadLabel.font = UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .regular)
+        loadLabel.textColor = Theme.sub
         tipLabel.text = "说明：\n• FPS 低于 50 时关注图片解码与列表重建\n• 内存持续上涨时检查图片缓存与大图\n• 真机可用 Xcode Instruments（Time Profiler / Allocations）进一步定位"
 
         NSLayoutConstraint.activate([
@@ -129,6 +132,8 @@ final class PerfHUDViewController: UIViewController {
         fpsLabel.text = String(format: "FPS：%.1f", fps)
         memLabel.text = String(format: "内存：%.1f MB", PerfMonitor.shared.memoryMB)
         cacheLabel.text = "缓存：图片内存/磁盘 + 视频缩略图已启用"
+        loadLabel.text = String(format: "聊天加载：%.0f ms · 朋友圈：%.0f ms",
+                                PerfTracer.lastChatLoadMs, PerfTracer.lastMomentsLoadMs)
         fpsLabel.textColor = fps > 0 && fps < 50 ? Theme.badge : Theme.text
         let scale = max(0.05, min(1.0, fps / 60.0))
         UIView.animate(withDuration: 0.2) {
