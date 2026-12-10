@@ -59,6 +59,10 @@ final class MainViewController: UIViewController, WsListener {
         convTable.rowHeight = 72
         convTable.separatorInset = UIEdgeInsets(top: 0, left: 74, bottom: 0, right: 0)
         convTable.tableFooterView = UIView()
+        let convSkeleton = SkeletonView(frame: .zero)
+        convSkeleton.translatesAutoresizingMaskIntoConstraints = true
+        convSkeleton.frame = CGRect(x: 0, y: 0, width: UIScreen.main.bounds.width, height: 432)
+        convTable.backgroundView = convSkeleton
         view.addSubview(convTable)
 
         // 通讯录
@@ -69,6 +73,9 @@ final class MainViewController: UIViewController, WsListener {
         contactTable.register(ContactCell.self, forCellReuseIdentifier: ContactCell.reuseId)
         contactTable.rowHeight = 66
         contactTable.tableFooterView = UIView()
+        let contactSkeleton = SkeletonView(frame: .zero)
+        contactSkeleton.frame = CGRect(x: 0, y: 0, width: UIScreen.main.bounds.width, height: 396)
+        contactTable.backgroundView = contactSkeleton
         contactTable.isHidden = true
         view.addSubview(contactTable)
 
@@ -545,6 +552,7 @@ final class MainViewController: UIViewController, WsListener {
                 let list = raw.map { Conv.make($0) }
                 await MainActor.run {
                     self.convs = list
+                    self.convTable.backgroundView = nil
                     self.convTable.reloadData()
                 }
             } catch { }
@@ -558,6 +566,7 @@ final class MainViewController: UIViewController, WsListener {
                 let list = raw.map { Contact.make($0) }
                 await MainActor.run {
                     self.contacts = list
+                    self.contactTable.backgroundView = nil
                     self.contactTable.reloadData()
                 }
             } catch { }

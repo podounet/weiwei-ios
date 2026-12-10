@@ -446,10 +446,13 @@ final class MomentCell: UITableViewCell {
             imageView.widthAnchor.constraint(equalToConstant: 86).isActive = true
             imageView.heightAnchor.constraint(equalToConstant: 86).isActive = true
             if let url = URL(string: raw, relativeTo: AppConfig.baseURL) {
-                URLSession.shared.dataTask(with: url) { data, _, _ in
-                    guard let data = data, let img = UIImage(data: data) else { return }
-                    DispatchQueue.main.async { imageView.image = img }
-                }.resume()
+                if let cached = ImageLoader.shared.cached(url) {
+                    imageView.image = cached
+                } else {
+                    ImageLoader.shared.load(url) { [weak imageView] img in
+                        imageView?.image = img
+                    }
+                }
             }
             imageStack.addArrangedSubview(imageView)
         }

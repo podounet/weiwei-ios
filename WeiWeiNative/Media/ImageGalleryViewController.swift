@@ -200,17 +200,20 @@ final class ZoomImagePageView: UIView, UIScrollViewDelegate, UIGestureRecognizer
         guard let url = URL(string: urlString, relativeTo: AppConfig.baseURL) else {
             spinner.stopAnimating(); completion(nil); return
         }
-        URLSession.shared.dataTask(with: url) { data, _, _ in
-            guard let data = data, let img = UIImage(data: data) else {
-                DispatchQueue.main.async { self.spinner.stopAnimating(); completion(nil) }
-                return
-            }
-            try? data.write(to: local)
-            DispatchQueue.main.async {
+        if let cached = ImageLoader.shared.cached(url) {
+            setImage(cached)
+            completion(cached)
+            return
+        }
+        ImageLoader.shared.load(url) { [weak self] img in
+            guard let self = self else { return }
+            if let img = img {
                 self.setImage(img)
-                completion(img)
+            } else {
+                self.spinner.stopAnimating()
             }
-        }.resume()
+            completion(img)
+        }
     }
 
     func viewForZooming(in scrollView: UIScrollView) -> UIView? { imageView }

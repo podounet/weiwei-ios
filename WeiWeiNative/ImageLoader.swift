@@ -1,4 +1,5 @@
 import UIKit
+import ImageIO
 
 /// 轻量图片内存缓存 + 并发去重，避免聊天/朋友圈重复下载与闪烁
 final class ImageLoader {
@@ -47,7 +48,7 @@ final class ImageLoader {
             self.lock.lock()
             self.tasks.removeValue(forKey: url as NSURL)
             self.lock.unlock()
-            guard let data = data, let image = UIImage(data: data) else {
+            guard let data = data, let image = ImageLoader.decode(data) else {
                 DispatchQueue.main.async { completion(nil) }
                 return
             }
@@ -79,6 +80,22 @@ final class ImageLoader {
                 self?.load(url) { _ in }
             }
         }
+    }
+
+    /// 用 ImageIO 下采样，控制大图内存（最大边 1600px）
+    static func decode(_ data: Data) -> UIImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else {
+            return UIImage(data: data)
+        }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: 1600
+        ]
+        if let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) {
+            return UIImage(cgImage: cg)
+        }
+        return UIImage(data: data)
     }
 
     func clear() {
