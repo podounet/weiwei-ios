@@ -8,6 +8,7 @@ final class SettingsViewController: UIViewController {
         ("外观（深色模式）", "moon"),
         ("云端同步与迁移", "icloud"),
         ("清理缓存", "trash"),
+        ("性能监控", "speedometer"),
         ("关于微维", "info.circle")
     ]
 
@@ -128,6 +129,10 @@ extension SettingsViewController: UITableViewDataSource, UITableViewDelegate {
             navigationController?.pushViewController(vc, animated: true)
         case 3:
             clearCache()
+        case 4:
+            let vc = PerfHUDViewController()
+            vc.hidesBottomBarWhenPushed = true
+            navigationController?.pushViewController(vc, animated: true)
         default:
             let alert = UIAlertController(title: "关于微维",
                                           message: "微维 \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0")\nhttps://www.wivcc.xyz",

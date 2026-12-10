@@ -18,6 +18,8 @@ final class LiveListViewController: UIViewController {
         table.register(LiveListCell.self, forCellReuseIdentifier: LiveListCell.reuseId)
         table.dataSource = self
         table.delegate = self
+        let skeleton = SkeletonView(frame: CGRect(x: 0, y: 0, width: UIScreen.main.bounds.width, height: 420))
+        table.backgroundView = skeleton
         view.addSubview(table)
         emptyLabel.textAlignment = .center
         emptyLabel.frame = CGRect(x: 20, y: 160, width: view.bounds.width - 40, height: 40)
@@ -31,6 +33,7 @@ final class LiveListViewController: UIViewController {
             await MainActor.run {
                 self.items = list
                 self.emptyLabel.isHidden = !list.isEmpty
+                self.table.backgroundView = nil
                 self.table.reloadData()
             }
         }

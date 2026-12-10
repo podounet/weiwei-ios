@@ -294,7 +294,16 @@ final class MessageCell: UITableViewCell {
             mediaView.image = nil
             if let url = URL(string: message.fileUrl, relativeTo: AppConfig.baseURL) {
                 imageURL = url
-                if let cached = ImageLoader.shared.cached(url) {
+                if message.type == "video" {
+                    if let cached = ThumbnailCache.shared.cached(for: url) {
+                        mediaView.image = cached
+                    } else {
+                        ThumbnailCache.shared.load(for: url) { [weak self] image in
+                            guard let self = self, self.imageURL == url else { return }
+                            if let image = image { self.mediaView.image = image }
+                        }
+                    }
+                } else if let cached = ImageLoader.shared.cached(url) {
                     mediaView.image = cached
                 } else {
                     imageTask = ImageLoader.shared.load(url) { [weak self] image in

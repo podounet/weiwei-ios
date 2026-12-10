@@ -23,6 +23,8 @@ final class MomentsViewController: UIViewController {
         table.dataSource = self
         table.delegate = self
         table.register(MomentCell.self, forCellReuseIdentifier: MomentCell.reuseId)
+        let skeleton = SkeletonView(frame: CGRect(x: 0, y: 0, width: UIScreen.main.bounds.width, height: 500))
+        table.backgroundView = skeleton
         table.refreshControl = refresh
         refresh.addTarget(self, action: #selector(loadFirst), for: .valueChanged)
         view.addSubview(table)
@@ -48,6 +50,7 @@ final class MomentsViewController: UIViewController {
                     self.lastId = (list.last?["id"] as? NSNumber)?.int64Value ?? 0
                     self.refresh.endRefreshing()
                     self.emptyLabel.isHidden = !self.items.isEmpty
+                    if self.lastId == 0 { self.table.backgroundView = nil }
                     self.table.reloadData()
                 }
             } catch {
