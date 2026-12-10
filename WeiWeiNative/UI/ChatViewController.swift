@@ -531,12 +531,51 @@ final class ChatViewController: UIViewController, WsListener {
         sheet.addAction(UIAlertAction(title: "发送视频", style: .default) { [weak self] _ in
             self?.pickMedia(image: false)
         })
+        sheet.addAction(UIAlertAction(title: "群二维码", style: .default) { [weak self] _ in
+            self?.showGroupQr()
+        })
         sheet.addAction(UIAlertAction(title: "取消", style: .cancel))
         if let pop = sheet.popoverPresentationController {
             pop.sourceView = view
             pop.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
         }
         present(sheet, animated: true)
+    }
+
+    private func showGroupQr() {
+        guard convId > 0 else { return }
+        Task {
+            do {
+                let r = try await AppState.shared.api.groupQr(convId: convId)
+                var text = r["url"] as? String ?? ""
+                if text.isEmpty, let token = r["token"] as? String {
+                    text = "https://www.wivcc.xyz/join/\(convId)?t=\(token)"
+                }
+                await MainActor.run {
+                    guard !text.isEmpty else { self.showError("群二维码生成失败"); return }
+                    let image = CloudSyncViewController.makeQRImage(text)
+                    let alert = UIAlertController(title: "群二维码", message: text, preferredStyle: .alert)
+                    if let image = image {
+                        let vc = UIViewController()
+                        vc.view.backgroundColor = .white
+                        let iv = UIImageView(image: image)
+                        iv.contentMode = .scaleAspectFit
+                        iv.frame = CGRect(x: 20, y: 20, width: 200, height: 200)
+                        vc.view.addSubview(iv)
+                        vc.modalPresentationStyle = .popover
+                        alert.setValue(vc, forKey: "contentViewController")
+                    }
+                    alert.addAction(UIAlertAction(title: "复制链接", style: .default) { _ in
+                        UIPasteboard.general.string = text
+                        self.showError("群链接已复制")
+                    })
+                    alert.addAction(UIAlertAction(title: "关闭", style: .cancel))
+                    self.present(alert, animated: true)
+                }
+            } catch {
+                await MainActor.run { self.showError("群二维码生成失败：\(error.localizedDescription)") }
+            }
+        }
     }
 
     private func pickMedia(image: Bool) {

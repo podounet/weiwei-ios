@@ -1,4 +1,5 @@
 import UIKit
+import SafariServices
 
 /// 主界面（对齐 Android）：微信 / 通讯录 / 发现 / 我，四个底部 Tab
 final class MainViewController: UIViewController, WsListener {
@@ -438,13 +439,7 @@ final class MainViewController: UIViewController, WsListener {
     // MARK: - Actions
 
     @objc private func searchTapped() {
-        let alert = UIAlertController(title: "搜索", message: "输入昵称/手机号/群名，iOS 全局搜索接口接入中", preferredStyle: .alert)
-        alert.addTextField { $0.placeholder = "搜索" }
-        alert.addAction(UIAlertAction(title: "确定", style: .default) { _ in
-            self.toast("iOS 全局搜索将在下一版接入")
-        })
-        alert.addAction(UIAlertAction(title: "取消", style: .cancel))
-        present(alert, animated: true)
+        navigationController?.pushViewController(GlobalSearchViewController(), animated: true)
     }
 
     @objc private func addTapped() {
@@ -465,8 +460,8 @@ final class MainViewController: UIViewController, WsListener {
     @objc private func openWallet() { navigationController?.pushViewController(WalletViewController(), animated: true) }
     @objc private func openSettings() { navigationController?.pushViewController(SettingsViewController(), animated: true) }
     @objc private func openLive() { navigationController?.pushViewController(LiveListViewController(), animated: true) }
-    @objc private func openGame() { toast("游戏入口接入中") }
-    @objc private func openVideoPortal() { toast("在线视频入口接入中") }
+    @objc private func openGame() { navigationController?.pushViewController(PortalViewController(type: "game", title: "游戏"), animated: true) }
+    @objc private func openVideoPortal() { navigationController?.pushViewController(PortalViewController(type: "video", title: "在线视频"), animated: true) }
     @objc private func openFavorites() { navigationController?.pushViewController(FavoritesViewController(), animated: true) }
     @objc private func openCallRecords() { navigationController?.pushViewController(CallRecordsViewController(), animated: true) }
     @objc private func openNotifications() { navigationController?.pushViewController(NotificationsViewController(), animated: true) }
@@ -476,18 +471,63 @@ final class MainViewController: UIViewController, WsListener {
     private func openScanner() {
         let vc = QRScannerViewController()
         vc.onResult = { [weak self] text in
-            guard let self = self else { return }
-            if let uid = Int64(text.trimmingCharacters(in: .whitespacesAndNewlines)), uid > 0 {
-                let add = AddFriendViewController()
-                add.prefillUserId = uid
-                self.navigationController?.pushViewController(add, animated: true)
-            } else {
-                self.toast("已读取二维码：\(text)")
-            }
+            self?.handleScanText(text)
         }
         let nav = UINavigationController(rootViewController: vc)
         nav.modalPresentationStyle = .fullScreen
         present(nav, animated: true)
+    }
+
+    private func handleScanText(_ text: String) {
+        // 群二维码：.../join/<cid>?t=<token>
+        if let joinRange = text.range(of: "/join/") {
+            let rest = text[joinRange.upperBound...]
+            let cidText = rest.prefix { $0.isNumber }
+            var token = ""
+            if let tRange = text.range(of: "?t=") {
+                token = String(text[tRange.upperBound...].prefix { $0 != "&" })
+            }
+            if let cid = Int64(cidText) {
+                Task {
+                    do {
+                        let r = try await AppState.shared.api.joinGroup(cid: cid, token: token)
+                        let convId = (r["convId"] as? NSNumber)?.int64Value ?? cid
+                        let name = r["name"] as? String ?? "群聊"
+                        await MainActor.run {
+                            self.showToast("已加入群聊")
+                            self.navigationController?.pushViewController(
+                                ChatViewController(convId: convId, title: name, peerId: 0), animated: true)
+                            self.loadConvs()
+                        }
+                    } catch { await MainActor.run { self.showToast("加入群聊失败：\(error.localizedDescription)") } }
+                }
+                return
+            }
+        }
+        // 好友二维码：.../add/<uid>
+        if let addRange = text.range(of: "/add/") {
+            let uidText = text[addRange.upperBound...].prefix { $0.isNumber }
+            if let uid = Int64(uidText) {
+                let add = AddFriendViewController()
+                add.prefillUserId = uid
+                navigationController?.pushViewController(add, animated: true)
+                return
+            }
+        }
+        // 纯数字视为用户 ID
+        if let uid = Int64(text.trimmingCharacters(in: .whitespacesAndNewlines)), uid > 0 {
+            let add = AddFriendViewController()
+            add.prefillUserId = uid
+            navigationController?.pushViewController(add, animated: true)
+            return
+        }
+        // 其他：如果是网页链接就打开
+        if let url = URL(string: text), url.scheme == "http" || url.scheme == "https" {
+            let safari = SFSafariViewController(url: url)
+            present(safari, animated: true)
+            return
+        }
+        showToast("未识别的二维码内容：\(text)")
     }
 
     private func toast(_ text: String) {
