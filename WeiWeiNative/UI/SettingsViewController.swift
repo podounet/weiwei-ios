@@ -5,7 +5,7 @@ final class SettingsViewController: UIViewController {
     private let table = UITableView(frame: .zero, style: .insetGrouped)
     private let items: [(String, String)] = [
         ("通知提醒", "bell"),
-        ("深色模式", "moon"),
+        ("外观（深色模式）", "moon"),
         ("云端同步与迁移", "icloud"),
         ("清理缓存", "trash"),
         ("关于微维", "info.circle")
@@ -105,9 +105,23 @@ extension SettingsViewController: UITableViewDataSource, UITableViewDelegate {
                 UIApplication.shared.open(url)
             }
         case 1:
-            let alert = UIAlertController(title: "深色模式", message: "跟随系统外观，Web 端已适配深色主题", preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: "好", style: .default))
-            present(alert, animated: true)
+            let sheet = UIAlertController(title: "深色模式（当前：\(AppearanceManager.title)）",
+                                          message: nil, preferredStyle: .actionSheet)
+            let options: [(String, UIUserInterfaceStyle)] = [
+                ("跟随系统", .unspecified), ("浅色", .light), ("深色", .dark)
+            ]
+            for (title, style) in options {
+                sheet.addAction(UIAlertAction(title: title, style: .default) { _ in
+                    AppearanceManager.apply(style, to: self.view.window)
+                    self.table.reloadData()
+                })
+            }
+            sheet.addAction(UIAlertAction(title: "取消", style: .cancel))
+            if let pop = sheet.popoverPresentationController {
+                pop.sourceView = view
+                pop.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
+            }
+            present(sheet, animated: true)
         case 2:
             let vc = CloudSyncViewController()
             vc.hidesBottomBarWhenPushed = true

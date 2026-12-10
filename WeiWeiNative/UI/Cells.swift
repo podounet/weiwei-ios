@@ -139,6 +139,8 @@ final class MessageCell: UITableViewCell {
     private let mediaView = UIImageView()
     private let playBadge = UIImageView()
     private let readStatus = makeLabel("", size: 10, color: Theme.sub)
+    private var imageTask: URLSessionDataTask?
+    private var imageURL: URL?
 
     private var selfTrailing: NSLayoutConstraint!
     private var selfLeadingMin: NSLayoutConstraint!
@@ -245,7 +247,20 @@ final class MessageCell: UITableViewCell {
     override func prepareForReuse() {
         super.prepareForReuse()
         stopVoiceWave()
+        imageTask?.cancel()
+        imageTask = nil
+        imageURL = nil
         mediaView.image = nil
+    }
+
+    /// 只更新已读回执文字，避免整表 reload
+    func updateReadText(_ text: String, mine: Bool) {
+        if mine, !text.isEmpty {
+            readStatus.text = text
+            readStatus.isHidden = false
+        } else {
+            readStatus.isHidden = true
+        }
     }
 
     @objc private func mediaTapped() {
@@ -278,10 +293,15 @@ final class MessageCell: UITableViewCell {
             playBadge.isHidden = message.type != "video"
             mediaView.image = nil
             if let url = URL(string: message.fileUrl, relativeTo: AppConfig.baseURL) {
-                URLSession.shared.dataTask(with: url) { data, _, _ in
-                    guard let data = data, let img = UIImage(data: data) else { return }
-                    DispatchQueue.main.async { self.mediaView.image = img }
-                }.resume()
+                imageURL = url
+                if let cached = ImageLoader.shared.cached(url) {
+                    mediaView.image = cached
+                } else {
+                    imageTask = ImageLoader.shared.load(url) { [weak self] image in
+                        guard let self = self, self.imageURL == url else { return }
+                        if let image = image { self.mediaView.image = image }
+                    }
+                }
             }
             return
         }

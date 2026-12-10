@@ -1,21 +1,32 @@
 import UIKit
 
 enum Theme {
-    // 与 Android colors.xml 对齐
+    // 颜色（自动适配深色模式，与 Android colors.xml 对应）
     static let brand = UIColor(red: 0.027, green: 0.757, blue: 0.376, alpha: 1)      // #07C160
     static let brandDark = UIColor(red: 0.024, green: 0.678, blue: 0.337, alpha: 1)  // #06AD56
     static let green = brand
-    static let pageBg = UIColor(red: 0.949, green: 0.953, blue: 0.961, alpha: 1)     // #F2F3F5
+    static let pageBg = dynamic(light: UIColor(red: 0.949, green: 0.953, blue: 0.961, alpha: 1),
+                                dark: UIColor.black)
     static let bg = pageBg
-    static let card = UIColor.white
-    static let header = UIColor.white
-    static let chatBg = UIColor(red: 0.929, green: 0.929, blue: 0.929, alpha: 1)     // #EDEDED
-    static let text = UIColor(red: 0.098, green: 0.098, blue: 0.098, alpha: 1)       // #191919
-    static let sub = UIColor(red: 0.533, green: 0.533, blue: 0.533, alpha: 1)        // #888888
-    static let line = UIColor(red: 0.914, green: 0.914, blue: 0.914, alpha: 1)       // #E9E9E9
-    static let bubbleSelf = UIColor(red: 0.584, green: 0.925, blue: 0.412, alpha: 1) // #95EC69
-    static let bubbleOther = UIColor.white
+    static let card = dynamic(light: .white, dark: UIColor(red: 0.110, green: 0.110, blue: 0.118, alpha: 1))
+    static let header = card
+    static let chatBg = dynamic(light: UIColor(red: 0.929, green: 0.929, blue: 0.929, alpha: 1),
+                                dark: UIColor(red: 0.067, green: 0.067, blue: 0.067, alpha: 1))
+    static let text = dynamic(light: UIColor(red: 0.098, green: 0.098, blue: 0.098, alpha: 1),
+                              dark: UIColor(red: 0.929, green: 0.929, blue: 0.929, alpha: 1))
+    static let sub = dynamic(light: UIColor(red: 0.533, green: 0.533, blue: 0.533, alpha: 1),
+                             dark: UIColor(red: 0.557, green: 0.557, blue: 0.576, alpha: 1))
+    static let line = dynamic(light: UIColor(red: 0.914, green: 0.914, blue: 0.914, alpha: 1),
+                              dark: UIColor(red: 0.173, green: 0.173, blue: 0.180, alpha: 1))
+    static let bubbleSelf = dynamic(light: UIColor(red: 0.584, green: 0.925, blue: 0.412, alpha: 1),
+                                    dark: UIColor(red: 0.180, green: 0.490, blue: 0.212, alpha: 1))
+    static let bubbleOther = dynamic(light: .white,
+                                     dark: UIColor(red: 0.173, green: 0.173, blue: 0.180, alpha: 1))
     static let badge = UIColor(red: 0.980, green: 0.318, blue: 0.318, alpha: 1)      // #FA5151
+
+    private static func dynamic(light: UIColor, dark: UIColor) -> UIColor {
+        UIColor { trait in trait.userInterfaceStyle == .dark ? dark : light }
+    }
 }
 
 enum UIUtil {
@@ -86,4 +97,37 @@ func makeAvatar(_ name: String, id: Int64, size: CGFloat = 46) -> UILabel {
     label.widthAnchor.constraint(equalToConstant: size).isActive = true
     label.heightAnchor.constraint(equalToConstant: size).isActive = true
     return label
+}
+
+// MARK: - 外观模式（跟随系统 / 浅色 / 深色）
+
+enum AppearanceManager {
+    static let key = "app_appearance" // 0 跟随系统 1 浅色 2 深色
+
+    static var current: UIUserInterfaceStyle {
+        switch UserDefaults.standard.integer(forKey: key) {
+        case 1: return .light
+        case 2: return .dark
+        default: return .unspecified
+        }
+    }
+
+    static var title: String {
+        switch UserDefaults.standard.integer(forKey: key) {
+        case 1: return "浅色"
+        case 2: return "深色"
+        default: return "跟随系统"
+        }
+    }
+
+    static func apply(_ style: UIUserInterfaceStyle, to window: UIWindow?) {
+        let value: Int
+        switch style {
+        case .light: value = 1
+        case .dark: value = 2
+        default: value = 0
+        }
+        UserDefaults.standard.set(value, forKey: key)
+        window?.overrideUserInterfaceStyle = style
+    }
 }

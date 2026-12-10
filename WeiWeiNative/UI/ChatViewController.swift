@@ -387,8 +387,13 @@ final class ChatViewController: UIViewController, WsListener {
         var message = Message.make(raw)
         guard message.convId == convId else { return }
         message.mine = message.fromId == Session.shared.uid
+        let previousCount = messages.count
         messages.append(message)
-        table.reloadData()
+        if previousCount > 0, table.numberOfRows(inSection: 0) == previousCount {
+            table.insertRows(at: [IndexPath(row: previousCount - 1, section: 0)], with: .none)
+        } else {
+            table.reloadData()
+        }
         scrollToBottom()
         loadReads()
     }
@@ -399,7 +404,13 @@ final class ChatViewController: UIViewController, WsListener {
                 let reads = try await AppState.shared.api.convReads(convId: convId)
                 await MainActor.run {
                     self.convReads = reads
-                    self.table.reloadData()
+                    for cell in self.table.visibleCells {
+                        guard let msgCell = cell as? MessageCell,
+                              let indexPath = self.table.indexPath(for: cell),
+                              indexPath.row < self.messages.count else { continue }
+                        let message = self.messages[indexPath.row]
+                        msgCell.updateReadText(self.readText(for: message), mine: message.mine)
+                    }
                 }
             } catch { }
         }
