@@ -553,18 +553,7 @@ final class ChatViewController: UIViewController, WsListener {
                 }
                 await MainActor.run {
                     guard !text.isEmpty else { self.showError("群二维码生成失败"); return }
-                    let image = CloudSyncViewController.makeQRImage(text)
                     let alert = UIAlertController(title: "群二维码", message: text, preferredStyle: .alert)
-                    if let image = image {
-                        let vc = UIViewController()
-                        vc.view.backgroundColor = .white
-                        let iv = UIImageView(image: image)
-                        iv.contentMode = .scaleAspectFit
-                        iv.frame = CGRect(x: 20, y: 20, width: 200, height: 200)
-                        vc.view.addSubview(iv)
-                        vc.modalPresentationStyle = .popover
-                        alert.setValue(vc, forKey: "contentViewController")
-                    }
                     alert.addAction(UIAlertAction(title: "复制链接", style: .default) { _ in
                         UIPasteboard.general.string = text
                         self.showError("群链接已复制")
